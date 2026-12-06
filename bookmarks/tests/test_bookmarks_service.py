@@ -1212,8 +1212,9 @@ class BookmarkServiceTestCase(TestCase, BookmarkFactoryMixin):
         def failing_save(instance, *args, **kwargs):
             raise RuntimeError("save failed")
 
-        with patch.object(Bookmark, "save", failing_save), self.assertRaises(
-            RuntimeError
+        with (
+            patch.object(Bookmark, "save", failing_save),
+            self.assertRaises(RuntimeError),
         ):
             update_bookmark(bookmark, "new", self.user)
 

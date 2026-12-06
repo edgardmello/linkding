@@ -103,9 +103,13 @@ class AssetServiceTestCase(TestCase, BookmarkFactoryMixin):
 
         assets.create_snapshot(asset)
 
-        expected_temp_filename = f"snapshot_2023-08-11_214511_{asset.pk}_https___example.com.tmp"
+        expected_temp_filename = (
+            f"snapshot_2023-08-11_214511_{asset.pk}_https___example.com.tmp"
+        )
         expected_temp_filepath = os.path.join(self.assets_dir, expected_temp_filename)
-        expected_filename = f"snapshot_2023-08-11_214511_{asset.pk}_https___example.com.html.gz"
+        expected_filename = (
+            f"snapshot_2023-08-11_214511_{asset.pk}_https___example.com.html.gz"
+        )
         expected_filepath = os.path.join(self.assets_dir, expected_filename)
 
         # should call singlefile.create_snapshot with the correct arguments

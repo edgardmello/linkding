@@ -266,7 +266,9 @@ class BookmarkFactoryMixin:
             user = self.get_or_create_test_user()
         if not name:
             name = get_random_string(length=32)
-        tag = Tag(name=name, description=description, date_added=timezone.now(), owner=user)
+        tag = Tag(
+            name=name, description=description, date_added=timezone.now(), owner=user
+        )
         tag.save()
         return tag
 

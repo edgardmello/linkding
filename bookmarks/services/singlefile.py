@@ -31,7 +31,9 @@ def create_snapshot(url: str, filepath: str):
         process.wait(timeout=settings.LD_SINGLEFILE_TIMEOUT_SEC)
 
         if process.returncode != 0:
-            raise SingleFileError(f"Snapshot process exited with code {process.returncode}")
+            raise SingleFileError(
+                f"Snapshot process exited with code {process.returncode}"
+            )
 
         # check if the file was created
         if not os.path.exists(filepath):
