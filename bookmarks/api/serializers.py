@@ -206,11 +206,17 @@ class TagSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Tag
-        fields = ["id", "name", "date_added", "bookmark_count"]
+        fields = ["id", "name", "description", "date_added", "bookmark_count"]
         read_only_fields = ["date_added"]
 
+    description = serializers.CharField(required=False)
+
     def create(self, validated_data):
-        return get_or_create_tag(validated_data["name"], self.context["user"])
+        return get_or_create_tag(
+            validated_data["name"],
+            self.context["user"],
+            validated_data.get("description", ""),
+        )
 
 
 class TagMergeSerializer(serializers.Serializer):

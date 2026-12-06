@@ -24,6 +24,7 @@ from bookmarks.services.search_query_parser import (
     parse_search_query,
     strip_tag_from_query,
 )
+from bookmarks.services.tags import get_related_tags
 from bookmarks.services.wayback import generate_fallback_webarchive_url
 from bookmarks.type_defs import HttpRequest
 from bookmarks.views import access
@@ -459,6 +460,9 @@ class TagGroup:
 
 class TagCloudContext:
     request_context = RequestContext
+    # Tag details (description, related tags) are only shown for the user's own
+    # bookmarks, never on shared pages where tags belong to other users.
+    show_tag_details = True
 
     def __init__(self, request: HttpRequest, search: BookmarkSearch) -> None:
         request_context = self.request_context(request)
@@ -491,6 +495,11 @@ class TagCloudContext:
         self.groups = groups
         self.selected_tags = selected_tag_items
         self.has_selected_tags = has_selected_tags
+        self.tag_details: TagIndexContext | None = None
+        if self.show_tag_details and len(unique_selected_tags) == 1:
+            self.tag_details = TagIndexContext(
+                request, request_context, unique_selected_tags[0]
+            )
 
     def get_selected_tags(self):
         raise NotImplementedError("Must be implemented by subclass")
@@ -503,6 +512,24 @@ class TagCloudContext:
         tag_names = [tag_name.lower() for tag_name in tag_names]
 
         return [tag for tag in tags if tag.name.lower() in tag_names]
+
+
+class TagIndexContext:
+    def __init__(
+        self, request: HttpRequest, request_context: RequestContext, tag: Tag
+    ) -> None:
+        user = request.user
+        description = str(tag.description).strip()
+
+        self.tag: Tag = tag
+        self.has_description: bool = description != ""
+        self.description: str = description
+        self.name: str = str(tag.name)
+        self.related_tags: list[AddTagItem] = [
+            AddTagItem(request_context, tag)
+            for tag in list(get_related_tags(tag, user))
+        ]
+        self.has_related: bool = len(self.related_tags) > 0
 
 
 class ActiveTagCloudContext(TagCloudContext):
@@ -529,6 +556,7 @@ class ArchivedTagCloudContext(TagCloudContext):
 
 class SharedTagCloudContext(TagCloudContext):
     request_context = SharedBookmarksContext
+    show_tag_details = False
 
     def get_selected_tags(self):
         user = User.objects.filter(username=self.search.user).first()
