@@ -6,10 +6,17 @@ from tempfile import TemporaryDirectory
 from django.conf import settings
 from django.test import SimpleTestCase
 
+# BSD printenv (macOS) only prints the first of several names, so emulate the
+# GNU behavior to keep the tests portable.
+PORTABLE_PRINTENV = (
+    'printenv() { local n s=0; for n in "$@"; do command printenv "$n" || s=1; '
+    "done; return $s; }; "
+)
+
 
 def run_bash(command, env):
     return subprocess.run(
-        ["bash", "-c", command],
+        ["bash", "-c", PORTABLE_PRINTENV + command],
         cwd=settings.BASE_DIR,
         env={"PATH": os.environ["PATH"], **env},
         capture_output=True,
@@ -84,7 +91,7 @@ class LoadEnvFilesTestCase(SimpleTestCase):
     def test_unreadable_file_fails_without_falling_back_to_environment(self):
         with TemporaryDirectory() as directory:
             for path in (Path(directory) / "missing", Path(directory)):
-                with self.subTest(path=path):
+                with self.subTest(path=str(path)):
                     result = run_bash(
                         "source scripts/load-env-files.sh && load_env_files && "
                         "printenv LD_DB_PASSWORD",

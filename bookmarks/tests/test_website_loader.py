@@ -256,7 +256,7 @@ class ContentTypeDetectionTestCase(TestCase):
     def test_detect_content_type_returns_empty_string_when_head_has_no_content_type(
         self,
     ):
-        with mock.patch("requests.head") as mock_head:
+        with mock.patch("bookmarks.services.http_client.head") as mock_head:
             mock_response = mock.Mock()
             mock_response.status_code = 200
             mock_response.headers = {}

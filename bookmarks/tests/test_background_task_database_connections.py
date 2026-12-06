@@ -7,7 +7,6 @@ from django.db.backends.base.base import BaseDatabaseWrapper
 from django.test import TransactionTestCase
 from huey.contrib.djhuey import HUEY as huey
 
-from bookmarks.models import BookmarkAsset
 from bookmarks.services import tasks
 from bookmarks.tests.helpers import BookmarkFactoryMixin
 
@@ -71,9 +70,7 @@ class HueyDatabaseConnectionTests(TransactionTestCase, BookmarkFactoryMixin):
         finally:
             base_settings.LD_DB_ENGINE = original_engine
 
-        self.assertEqual(
-            database["ENGINE"], "django.db.backends.postgresql_psycopg2"
-        )
+        self.assertEqual(database["ENGINE"], "django.db.backends.postgresql_psycopg2")
         self.assertTrue(database["CONN_HEALTH_CHECKS"])
         self.assertEqual(database["CONN_MAX_AGE"], None)
 
@@ -108,28 +105,19 @@ class HueyDatabaseConnectionTests(TransactionTestCase, BookmarkFactoryMixin):
         mock_close.assert_called_once()
 
     def test_background_task_recycles_stale_connection(self):
-        # The periodic snapshot scheduler (the task from the traceback in
-        # #1316) queries the database every minute and is therefore the
-        # first task to hit the connection that the database dropped while
-        # it was idle. It must recycle the connection instead of failing
-        # with e.g. psycopg.OperationalError: the connection is closed.
+        # A background task that queries the database must recycle a
+        # connection that the database dropped while it was idle instead of
+        # failing with e.g. psycopg.OperationalError: the connection is closed.
         self._recycle_connection_for_test()
 
-        # Create a pending asset, like create_html_snapshot does.
         bookmark = self.setup_bookmark()
-        asset = self.setup_asset(
-            bookmark=bookmark,
-            asset_type=BookmarkAsset.TYPE_SNAPSHOT,
-            status=BookmarkAsset.STATUS_PENDING,
-        )
-        self.assertTrue(asset.id)
 
         # Simulate a connection that was dropped by the database.
         mark_connection_stale()
         stale_connection = connections["default"].connection
 
-        with mock.patch("bookmarks.services.assets.create_snapshot") as mock_snapshot:
-            tasks._schedule_html_snapshots_task()
+        with mock.patch.object(tasks, "_load_favicon_task") as mock_load_favicon:
+            tasks._schedule_bookmarks_without_favicons_task(self.user.id)
 
         connection = connections["default"]
         self.assertIsNotNone(
@@ -141,9 +129,8 @@ class HueyDatabaseConnectionTests(TransactionTestCase, BookmarkFactoryMixin):
             "the stale connection should have been replaced",
         )
         # The database query that hit the stale connection before the fix
-        # must have succeeded on the re-established connection: the task
-        # picked up the pending asset again.
-        mock_snapshot.assert_called_once_with(asset)
+        # must have succeeded on the re-established connection.
+        mock_load_favicon.assert_called_once_with(bookmark.id)
 
     def test_background_task_does_not_recycle_healthy_connection(self):
         # A connection that still works should not be needlessly closed and
