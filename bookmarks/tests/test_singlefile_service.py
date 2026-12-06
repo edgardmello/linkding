@@ -111,7 +111,6 @@ class SingleFileServiceTestCase(TestCase):
 
             mock_process.wait.assert_called_with(timeout=180)
 
-
     def test_stale_output_is_not_accepted_after_failed_capture(self):
         self.create_test_file()
         for code in (0, 9):
@@ -119,14 +118,20 @@ class SingleFileServiceTestCase(TestCase):
                 output.write("previous interrupted capture")
             process = mock.Mock(returncode=code)
             process.wait.return_value = code
-            with mock.patch("subprocess.Popen", return_value=process):
-                with self.assertRaises(singlefile.SingleFileError):
-                    singlefile.create_snapshot("http://example.com", self.temp_html_filepath)
+            with (
+                mock.patch("subprocess.Popen", return_value=process),
+                self.assertRaises(singlefile.SingleFileError),
+            ):
+                singlefile.create_snapshot(
+                    "http://example.com", self.temp_html_filepath
+                )
 
     def test_nonzero_exit_with_new_output_is_rejected(self):
         self.create_test_file()
         process = mock.Mock(returncode=9)
         process.wait.side_effect = self.complete_capture
-        with mock.patch("subprocess.Popen", return_value=process):
-            with self.assertRaises(singlefile.SingleFileError):
-                singlefile.create_snapshot("http://example.com", self.temp_html_filepath)
+        with (
+            mock.patch("subprocess.Popen", return_value=process),
+            self.assertRaises(singlefile.SingleFileError),
+        ):
+            singlefile.create_snapshot("http://example.com", self.temp_html_filepath)

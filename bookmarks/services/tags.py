@@ -1,6 +1,6 @@
-from collections.abc import Iterable
 import logging
 import operator
+from collections.abc import Iterable
 
 from django.contrib.auth.models import User
 from django.db import transaction
