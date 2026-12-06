@@ -21,6 +21,17 @@ class TestCreateInitialSuperuserCommand(TestCase):
         self.assertEqual("john", user.username)
         self.assertTrue(user.has_usable_password())
         self.assertTrue(user.check_password("password123"))
+        self.assertEqual("", user.email)
+
+    @mock.patch.dict(
+        os.environ,
+        {"LD_SUPERUSER_NAME": "john", "LD_SUPERUSER_EMAIL": "john@example.com"},
+    )
+    def test_create_with_email(self):
+        Command().handle()
+
+        user = User.objects.get(username="john")
+        self.assertEqual("john@example.com", user.email)
 
     @mock.patch.dict(os.environ, {"LD_SUPERUSER_NAME": "john"})
     def test_create_without_password(self):
