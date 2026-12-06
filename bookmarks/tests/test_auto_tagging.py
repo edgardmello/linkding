@@ -15,6 +15,23 @@ class AutoTaggingTestCase(TestCase):
 
         self.assertEqual(tags, {"example"})
 
+    def test_auto_tag_by_domain_does_not_match_unrelated_suffix_domain(self):
+        script = "example.com example"
+
+        self.assertEqual(
+            auto_tagging.get_tags(script, "https://notexample.com/"), set()
+        )
+        self.assertEqual(
+            auto_tagging.get_tags(script, "https://evilexample.com/"), set()
+        )
+
+    def test_auto_tag_by_domain_matches_subdomains(self):
+        script = "example.com example"
+
+        self.assertEqual(
+            auto_tagging.get_tags(script, "https://docs.example.com/"), {"example"}
+        )
+
     def test_auto_tag_by_domain_handles_invalid_urls(self):
         script = """
             example.com example
