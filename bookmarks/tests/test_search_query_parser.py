@@ -553,16 +553,12 @@ class SearchQueryParserTest(TestCase):
 
         # Quoted string with AND
         result = parse_search_query('documentation and "API reference"')
-        expected = _and(
-            _term("documentation"), _term("API reference", quoted=True)
-        )
+        expected = _and(_term("documentation"), _term("API reference", quoted=True))
         self.assertEqual(result, expected)
 
         # Quoted string with NOT
         result = parse_search_query('programming and not "bad practices"')
-        expected = _and(
-            _term("programming"), _not(_term("bad practices", quoted=True))
-        )
+        expected = _and(_term("programming"), _not(_term("bad practices", quoted=True)))
         self.assertEqual(result, expected)
 
     def test_multiple_quoted_strings(self):
@@ -936,11 +932,19 @@ class ExpressionToStringTest(TestCase):
             "https://example.com/faq/#web-client",
             "C#",
             "Easy!Appointments",
-            "#literal",
-            "!unread",
         ]:
             with self.subTest(term=term):
                 expression = _term(term)
+                self.assertEqual(expression_to_string(expression), term)
+                self.assertEqual(
+                    parse_search_query(expression_to_string(expression)), expression
+                )
+
+        # Terms starting with a tag or keyword prefix can only come from a
+        # quoted search, so they stay quoted
+        for term in ["#literal", "!unread"]:
+            with self.subTest(term=term):
+                expression = _term(term, quoted=True)
                 self.assertEqual(
                     parse_search_query(expression_to_string(expression)), expression
                 )
@@ -1090,7 +1094,7 @@ class StripTagFromQueryTest(TestCase):
         for term in ["C#", "Easy!Appointments", "#literal", "!unread"]:
             with self.subTest(term=term):
                 result = strip_tag_from_query(f'"{term}" #books', "books")
-                self.assertEqual(parse_search_query(result), _term(term))
+                self.assertEqual(parse_search_query(result), _term(term, quoted=True))
 
     def test_all_tags_in_and_chain(self):
         result = strip_tag_from_query("#books and #books and #books", "books")

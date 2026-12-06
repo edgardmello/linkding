@@ -367,9 +367,14 @@ def _is_simple_expression(expr: SearchExpression) -> bool:
 
 def _expression_to_string(expr: SearchExpression, parent_type: type = None) -> str:
     if isinstance(expr, TermExpression):
-        # Quote terms if they contain spaces or special characters
-        if expr.quoted or " " in expr.term or any(
-            c in expr.term for c in ["(", ")", '"', "'", "#", "!"]
+        # Quote terms if they were quoted, contain spaces or special
+        # characters, or start with a tag / special keyword prefix. A # or !
+        # inside a term (e.g. C#) is part of the term and needs no quoting.
+        if (
+            expr.quoted
+            or " " in expr.term
+            or any(c in expr.term for c in ["(", ")", '"', "'"])
+            or expr.term.startswith(("#", "!"))
         ):
             # Escape any quotes in the term
             escaped = expr.term.replace("\\", "\\\\").replace('"', '\\"')
