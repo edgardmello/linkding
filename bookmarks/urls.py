@@ -14,6 +14,7 @@ from bookmarks.views import tags as tags_views
 from bookmarks.views import toasts as toasts_views
 from bookmarks.views.custom_css import custom_css as custom_css_view
 from bookmarks.views.health import health as health_view
+from bookmarks.views.maintenance import maintenance
 from bookmarks.views.manifest import manifest as manifest_view
 from bookmarks.views.opensearch import opensearch as opensearch_view
 from bookmarks.views.root import root as root_view
@@ -23,6 +24,7 @@ urlpatterns = [
     re_path(r"^$", root_view, name="root"),
     # Bookmarks
     path("bookmarks", bookmarks_views.index, name="bookmarks.index"),
+    path("bookmarks/access", bookmarks_views.record_access, name="bookmarks.access"),
     path(
         "bookmarks/action", bookmarks_views.index_action, name="bookmarks.index.action"
     ),
@@ -68,6 +70,7 @@ urlpatterns = [
     # Settings
     path("settings", settings_views.general, name="settings.index"),
     path("settings/general", settings_views.general, name="settings.general"),
+    path("settings/maintenance", maintenance, name="settings.maintenance"),
     path("settings/update", settings_views.update, name="settings.update"),
     path(
         "settings/integrations",

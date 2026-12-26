@@ -14,6 +14,15 @@
       This URL is already bookmarked.
       The form has been pre-filled with the existing bookmark, and saving the form will update the existing bookmark.
     </div>
+    {% if not form.instance.pk %}
+      <div class="form-input-hint" id="url-review" aria-live="polite">
+        <span hidden>
+          A similar URL is already bookmarked.
+          <a target="_blank" rel="noopener">Review bookmark</a>
+        </span>
+        <button type="button" class="btn btn-link suffix-button d-none">Remove tracking parameters</button>
+      </div>
+    {% endif %}
   </div>
   <div class="form-group">
     {% formlabel form.tag_string "Tags" %}
@@ -101,6 +110,7 @@
       const sharedCheckbox = document.getElementById('{{ form.shared.id_for_label }}');
       const refreshButton = document.getElementById('refresh-button');
       const bookmarkExistsHint = document.querySelector('.form-input-hint.bookmark-exists');
+      const review = document.getElementById('url-review');
       const editedBookmarkId = parseInt('{{ form.instance.id|default:0 }}');
       let isTitleModified = !!titleInput.value;
       let isDescriptionModified = !!descriptionInput.value;
@@ -133,12 +143,26 @@
         toggleLoadingIcon(urlInput, true);
 
         const websiteUrl = encodeURIComponent(urlInput.value);
-        const requestUrl = `{% url 'linkding:api-root' %}bookmarks/check?url=${websiteUrl}`;
+        const requestUrl = `{% url 'linkding:bookmark-check' %}?url=${websiteUrl}&review_url=true`;
         fetch(requestUrl)
           .then(response => response.json())
           .then(data => {
+            if (websiteUrl !== encodeURIComponent(urlInput.value)) return;
             const metadata = data.metadata;
             toggleLoadingIcon(urlInput, false);
+
+            if (data.similar_bookmark_id) {
+              review.querySelector('a').href = `{% url 'linkding:bookmarks.index' %}?details=${data.similar_bookmark_id}`;
+              review.querySelector('span').hidden = false;
+            }
+            if (data.clean_url) {
+              const button = review.querySelector('button');
+              button.classList.remove('d-none');
+              button.onclick = () => {
+                urlInput.value = data.clean_url;
+                urlInput.dispatchEvent(new Event('input', { bubbles: true }));
+              };
+            }
 
             // Display hint if URL is already bookmarked
             const existingBookmark = data.bookmark;
@@ -176,7 +200,7 @@
             if (autoTags.length > 0) {
               autoTags.sort();
               autoTagsHint.style['display'] = 'block';
-              autoTagsHint.innerHTML = `Auto tags: ${autoTags.join(" ")}`;
+              autoTagsHint.textContent = `Auto tags: ${autoTags.join(" ")}`;
             } else {
               autoTagsHint.style['display'] = 'none';
             }
@@ -191,7 +215,7 @@
         toggleLoadingIcon(urlInput, true);
 
         const websiteUrl = encodeURIComponent(urlInput.value);
-        const requestUrl = `{% url 'linkding:api-root' %}bookmarks/check?url=${websiteUrl}&ignore_cache=true`;
+        const requestUrl = `{% url 'linkding:bookmark-check' %}?url=${websiteUrl}&ignore_cache=true`;
 
         fetch(requestUrl)
           .then(response => response.json())
@@ -228,6 +252,13 @@
         }
 
         checkUrl();
+        urlInput.addEventListener('input', () => {
+          review.querySelector('span').hidden = true;
+          review.querySelector('button').classList.add('d-none');
+          bookmarkExistsHint.style.display = 'none';
+          refreshButton.style.display = 'none';
+          toggleLoadingIcon(urlInput, false);
+        });
         urlInput.addEventListener('input', debounce(checkUrl));
         titleInput.addEventListener('input', () => {
           isTitleModified = true;

@@ -1,0 +1,13 @@
+<div class="maintenance-actions">
+  <div>
+    {% if bookmark.is_archived %}
+      {% url 'linkding:bookmarks.archived' as list_url %}
+    {% else %}
+      {% url 'linkding:bookmarks.index' as list_url %}
+    {% endif %}
+    <a href="{{ list_url }}?details={{ bookmark.pk }}">{{ bookmark.resolved_title }}</a>
+    {% if bookmark.is_archived %}<span class="text-secondary text-small">Archived</span>{% endif %}
+    {% if bookmark.title %}<div class="text-secondary text-small">{{ bookmark.url }}</div>{% endif %}
+  </div>
+  <a href="{% url 'linkding:bookmarks.edit' bookmark.pk %}?return_url={{ request.get_full_path|urlencode }}">Edit</a>
+</div>

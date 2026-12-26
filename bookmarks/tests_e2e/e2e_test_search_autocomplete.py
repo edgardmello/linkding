@@ -18,6 +18,15 @@ class SearchAutocompleteE2ETestCase(LinkdingE2ETestCase):
     def locate_suggestions(self):
         return self.page.locator("ld-search-autocomplete .menu")
 
+    def test_bookmark_suggestions_respect_selected_bundle(self):
+        self.setup_bookmark(title="Python book")
+        bundle = self.setup_bundle(search="tutorial")
+        self.open(reverse("linkding:bookmarks.index") + f"?bundle={bundle.id}")
+        self.locate_search_input().fill("python")
+        suggestions = self.locate_suggestions()
+        expect(suggestions).to_contain_text("Python tutorial")
+        expect(suggestions).not_to_contain_text("Python book")
+
     def test_ignores_slow_suggestions_for_previous_query(self):
         page = self.open(reverse("linkding:bookmarks.index"))
         search = self.locate_search_input()

@@ -62,6 +62,13 @@ class Bookmark(models.Model):
     # Obsolete field, kept to not remove column when generating migrations
     website_description = models.TextField(blank=True, null=True)
     web_archive_snapshot_url = models.CharField(max_length=2048, blank=True)
+    link_status = models.CharField(
+        max_length=12, blank=True, default="", editable=False
+    )
+    link_http_status = models.PositiveSmallIntegerField(
+        blank=True, null=True, editable=False
+    )
+    link_checked_at = models.DateTimeField(blank=True, null=True, editable=False)
     favicon_file = models.CharField(max_length=512, blank=True)
     preview_image_file = models.CharField(max_length=512, blank=True)
     unread = models.BooleanField(default=False)
@@ -70,6 +77,7 @@ class Bookmark(models.Model):
     date_added = models.DateTimeField()
     date_modified = models.DateTimeField()
     date_accessed = models.DateTimeField(blank=True, null=True)
+    access_count = models.PositiveBigIntegerField(default=0)
     owner = models.ForeignKey(User, on_delete=models.CASCADE)
     tags = models.ManyToManyField(Tag)
     latest_snapshot = models.ForeignKey(
@@ -99,6 +107,11 @@ class Bookmark(models.Model):
     def save(self, *args, **kwargs):
         self.url_normalized = normalize_url(self.url)
         super().save(*args, **kwargs)
+
+    def clear_link_check(self):
+        self.link_status = ""
+        self.link_http_status = None
+        self.link_checked_at = None
 
     def __str__(self):
         return self.resolved_title + " (" + self.url[:30] + "...)"
@@ -229,6 +242,8 @@ class BookmarkSearch:
     SORT_MODIFIED_DESC = "modified_desc"
     SORT_TITLE_ASC = "title_asc"
     SORT_TITLE_DESC = "title_desc"
+    SORT_ACCESSED_DESC = "accessed_desc"
+    SORT_ACCESS_COUNT_DESC = "access_count_desc"
 
     FILTER_SHARED_OFF = "off"
     FILTER_SHARED_SHARED = "yes"
@@ -238,6 +253,10 @@ class BookmarkSearch:
     FILTER_UNREAD_YES = "yes"
     FILTER_UNREAD_NO = "no"
 
+    FILTER_ACCESSED_OFF = "off"
+    FILTER_ACCESSED_YES = "yes"
+    FILTER_ACCESSED_NO = "no"
+
     params = [
         "q",
         "user",
@@ -245,10 +264,11 @@ class BookmarkSearch:
         "sort",
         "shared",
         "unread",
+        "accessed",
         "modified_since",
         "added_since",
     ]
-    preferences = ["sort", "shared", "unread"]
+    preferences = ["sort", "shared", "unread", "accessed"]
     defaults = {
         "q": "",
         "user": "",
@@ -256,6 +276,7 @@ class BookmarkSearch:
         "sort": SORT_ADDED_DESC,
         "shared": FILTER_SHARED_OFF,
         "unread": FILTER_UNREAD_OFF,
+        "accessed": FILTER_ACCESSED_OFF,
         "modified_since": None,
         "added_since": None,
     }
@@ -272,6 +293,7 @@ class BookmarkSearch:
         added_since: str = None,
         preferences: dict = None,
         request: any = None,
+        accessed: str = None,
     ):
         if not preferences:
             preferences = {}
@@ -284,6 +306,7 @@ class BookmarkSearch:
         self.sort = sort or self.defaults["sort"]
         self.shared = shared or self.defaults["shared"]
         self.unread = unread or self.defaults["unread"]
+        self.accessed = accessed or self.defaults["accessed"]
         self.modified_since = modified_since or self.defaults["modified_since"]
         self.added_since = added_since or self.defaults["added_since"]
 
@@ -325,7 +348,9 @@ class BookmarkSearch:
     @property
     def preferences_dict(self):
         return {
-            preference: self.__dict__[preference] for preference in self.preferences
+            preference: self.__dict__[preference]
+            for preference in self.preferences
+            if preference != "accessed" or self.accessed != self.FILTER_ACCESSED_OFF
         }
 
     @staticmethod
@@ -441,6 +466,7 @@ class UserProfile(models.Model):
     enable_public_sharing = models.BooleanField(default=False, null=False)
     enable_favicons = models.BooleanField(default=False, null=False)
     enable_preview_images = models.BooleanField(default=False, null=False)
+    enable_access_tracking = models.BooleanField(default=False)
     display_url = models.BooleanField(default=False, null=False)
     display_view_bookmark_action = models.BooleanField(default=True, null=False)
     display_edit_bookmark_action = models.BooleanField(default=True, null=False)

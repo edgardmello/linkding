@@ -5,6 +5,13 @@
       The search query you entered is not valid. Common reasons are unclosed parentheses or a logical operator (AND, OR,
       NOT) without operands. The error message from the parser is: "{{ bookmark_list.query_error_message }}".
     </p>
+  {% elif bookmark_list.is_filtered %}
+    <p class="empty-title h5">No matching bookmarks</p>
+    <p class="empty-subtitle">Try a different search or change your filters.</p>
+  {% elif bookmark_list.search_mode == 'archived' %}
+    <p class="empty-title h5">No archived bookmarks</p>
+  {% elif bookmark_list.search_mode == 'shared' %}
+    <p class="empty-title h5">No shared bookmarks</p>
   {% else %}
     <p class="empty-title h5">You have no bookmarks yet</p>
     <p class="empty-subtitle">
@@ -12,5 +19,8 @@
       <a href="{% url 'linkding:settings.general' %}">importing</a> your existing bookmarks or configuring the
       <a href="{% url 'linkding:settings.integrations' %}">browser extension</a> or the <a href="{% url 'linkding:settings.integrations' %}">bookmarklet</a>.
     </p>
+  {% endif %}
+  {% if bookmark_list.is_filtered and not bookmark_list.filter_labels %}
+    <a href="{{ bookmark_list.clear_search_url }}">Clear search</a>
   {% endif %}
 </div>

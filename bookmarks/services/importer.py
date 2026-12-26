@@ -203,6 +203,9 @@ def _import_batch(
         [
             "url",
             "url_normalized",
+            "link_status",
+            "link_http_status",
+            "link_checked_at",
             "date_added",
             "date_modified",
             "unread",
@@ -258,6 +261,8 @@ def _import_batch(
 def _copy_bookmark_data(
     netscape_bookmark: NetscapeBookmark, bookmark: Bookmark, options: ImportOptions
 ):
+    if bookmark.url != netscape_bookmark.href:
+        bookmark.clear_link_check()
     bookmark.url = netscape_bookmark.href
     bookmark.url_normalized = netscape_bookmark.href_normalized
     if netscape_bookmark.date_added:

@@ -6,7 +6,6 @@ from django.urls import reverse
 
 from bookmarks.forms import BookmarkBundleForm
 from bookmarks.models import BookmarkBundle, BookmarkSearch
-from bookmarks.queries import parse_query_string
 from bookmarks.services import bundles
 from bookmarks.views import access
 from bookmarks.views.contexts import ActiveBookmarkListContext
@@ -40,15 +39,21 @@ def action(request: HttpRequest):
 def _handle_edit(request: HttpRequest, template: str, bundle: BookmarkBundle = None):
     form_data = request.POST if request.method == "POST" else None
     initial_data = {}
-    if bundle is None and request.method == "GET":
-        query_param = request.GET.get("q")
-        if query_param:
-            parsed = parse_query_string(query_param)
-
-            if parsed["search_terms"]:
-                initial_data["search"] = " ".join(parsed["search_terms"])
-            if parsed["tag_names"]:
-                initial_data["all_tags"] = " ".join(parsed["tag_names"])
+    if bundle is None and request.method == "GET" and "q" in request.GET:
+        search = BookmarkSearch(
+            q=request.GET.get("q"),
+            unread=request.GET.get("unread"),
+            shared=request.GET.get("shared"),
+        )
+        initial_data, incomplete = bundles.fields_from_search(
+            search, request.user_profile
+        )
+        if incomplete:
+            messages.warning(
+                request,
+                "Some search conditions cannot be saved in a bundle. "
+                "Review the filters and preview before saving.",
+            )
 
     form = BookmarkBundleForm(form_data, instance=bundle, initial=initial_data)
 
@@ -111,6 +116,8 @@ def _get_bookmark_list_preview(
 
         form_data["name"] = "Preview Bundle"  # Set dummy name for form validation
         form = BookmarkBundleForm(form_data)
+        if not form.is_valid():
+            return None
         preview_bundle = form.save(commit=False)
 
     search = BookmarkSearch(bundle=preview_bundle)

@@ -9,6 +9,7 @@
     <div class="weblinks">
       <a class="weblink"
          href="{{ details.bookmark.url }}"
+         {% if details.is_editable and details.profile.enable_access_tracking %}data-access-id="{{ details.bookmark.id }}"{% endif %}
          rel="noopener"
          target="{{ details.profile.bookmark_link_target }}">
         {% if details.show_link_icons %}
@@ -107,6 +108,18 @@
           <span>{{ details.bookmark.date_added }}</span>
         </div>
       </section>
+      {% if details.is_editable and details.profile.enable_access_tracking %}
+        <section class="col-1">
+          <h3>Last opened</h3>
+          <div>
+            {% if details.bookmark.date_accessed %}
+              {{ details.bookmark.date_accessed }} ({{ details.bookmark.access_count }} total)
+            {% else %}
+              Never
+            {% endif %}
+          </div>
+        </section>
+      {% endif %}
       {% if details.bookmark.resolved_description %}
         <section class="description col-2">
           <h3>Description</h3>

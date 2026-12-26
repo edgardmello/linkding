@@ -255,6 +255,10 @@ class BookmarkSearchForm(forms.Form):
         (BookmarkSearch.SORT_TITLE_ASC, "Title ↑"),
         (BookmarkSearch.SORT_TITLE_DESC, "Title ↓"),
     ]
+    ACCESS_SORT_CHOICES = [
+        (BookmarkSearch.SORT_ACCESSED_DESC, "Recently opened"),
+        (BookmarkSearch.SORT_ACCESS_COUNT_DESC, "Most opened"),
+    ]
     FILTER_SHARED_CHOICES = [
         (BookmarkSearch.FILTER_SHARED_OFF, "Off"),
         (BookmarkSearch.FILTER_SHARED_SHARED, "Shared"),
@@ -265,6 +269,11 @@ class BookmarkSearchForm(forms.Form):
         (BookmarkSearch.FILTER_UNREAD_YES, "Unread"),
         (BookmarkSearch.FILTER_UNREAD_NO, "Read"),
     ]
+    FILTER_ACCESSED_CHOICES = [
+        (BookmarkSearch.FILTER_ACCESSED_OFF, "All"),
+        (BookmarkSearch.FILTER_ACCESSED_YES, "Opened"),
+        (BookmarkSearch.FILTER_ACCESSED_NO, "Never opened"),
+    ]
 
     q = forms.CharField()
     user = forms.ChoiceField(required=False, widget=FormSelect)
@@ -272,6 +281,9 @@ class BookmarkSearchForm(forms.Form):
     sort = forms.ChoiceField(choices=SORT_CHOICES, widget=FormSelect)
     shared = forms.ChoiceField(choices=FILTER_SHARED_CHOICES, widget=forms.RadioSelect)
     unread = forms.ChoiceField(choices=FILTER_UNREAD_CHOICES, widget=forms.RadioSelect)
+    accessed = forms.ChoiceField(
+        choices=FILTER_ACCESSED_CHOICES, widget=forms.RadioSelect
+    )
     modified_since = forms.CharField(required=False)
     added_since = forms.CharField(required=False)
 
@@ -284,6 +296,9 @@ class BookmarkSearchForm(forms.Form):
         super().__init__()
         editable_fields = editable_fields or []
         self.editable_fields = editable_fields
+
+        if "accessed" in editable_fields:
+            self.fields["sort"].choices = self.SORT_CHOICES + self.ACCESS_SORT_CHOICES
 
         # set choices for user field if users are provided
         if users:
@@ -305,6 +320,15 @@ class BookmarkSearchForm(forms.Form):
             if search.is_modified(param) and param not in editable_fields:
                 self.fields[param].widget = forms.HiddenInput()
 
+        # Saved personal activity sorts don't apply to the shared list or
+        # after tracking is disabled. Show the same fallback as the query.
+        if (
+            "sort" in editable_fields
+            and "accessed" not in editable_fields
+            and search.sort in dict(self.ACCESS_SORT_CHOICES)
+        ):
+            self.fields["sort"].initial = BookmarkSearch.SORT_ADDED_DESC
+
 
 class UserProfileForm(forms.ModelForm):
     class Meta:
@@ -322,6 +346,7 @@ class UserProfileForm(forms.ModelForm):
             "enable_public_sharing",
             "enable_favicons",
             "enable_preview_images",
+            "enable_access_tracking",
             "enable_automatic_html_snapshots",
             "display_url",
             "display_view_bookmark_action",
@@ -363,6 +388,7 @@ class UserProfileForm(forms.ModelForm):
             "legacy_search": FormCheckbox,
             "enable_favicons": FormCheckbox,
             "enable_preview_images": FormCheckbox,
+            "enable_access_tracking": FormCheckbox,
             "enable_sharing": FormCheckbox,
             "enable_public_sharing": FormCheckbox,
             "enable_automatic_html_snapshots": FormCheckbox,

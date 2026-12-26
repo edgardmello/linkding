@@ -1,0 +1,63 @@
+{% extends "shared/layout.html" %}
+{% load pagination %}
+{% block head %}
+  {% with page_title="Bookmark maintenance - Linkding" %}{{ block.super }}{% endwith %}
+{% endblock %}
+{% block content %}
+  <main class="settings-page maintenance"
+        aria-labelledby="main-heading"
+        data-turbo-prefetch="false">
+    <h1 id="main-heading">Bookmark maintenance</h1>
+    <nav aria-label="Maintenance tools">
+      <ul class="tab mb-4">
+        {% for key, label in tabs.items %}
+          <li class="tab-item">
+            <a href="?tab={{ key }}"
+               {% if tab == key %}class="active" aria-current="page"{% endif %}>{{ label }}</a>
+          </li>
+        {% endfor %}
+      </ul>
+    </nav>
+    {% include 'shared/messages.html' %}
+    {% if tab == "checks" %}
+      {% include "settings/link_checks.html" %}
+    {% else %}
+      {% if tab == "duplicates" %}
+        <p>
+          {{ page.paginator.count }} possible duplicate group{{ page.paginator.count|pluralize }}.
+          We compare active and archived URLs without tracking parameters. Nothing is merged or deleted.
+        </p>
+      {% else %}
+        <p>
+          {{ page.paginator.count }} URL{{ page.paginator.count|pluralize }} with tracking parameters.
+          Review each change before applying it.
+        </p>
+      {% endif %}
+      {% for group in groups %}
+        <div class="maintenance-group">
+          {% for bookmark in group %}
+            {% include "settings/maintenance_bookmark.html" %}
+            {% if tab == "tracking" %}
+              <form method="post" class="maintenance-actions">
+                {% csrf_token %}
+                <input type="hidden" name="original_url" value="{{ bookmark.url }}">
+                <div>
+                  <span class="text-secondary">Clean URL</span>
+                  {{ bookmark.clean_url }}
+                </div>
+                {% if bookmark.has_clean_copy %}
+                  <a href="?tab=duplicates" class="text-small">Already saved</a>
+                {% else %}
+                  <button class="btn btn-sm" name="clean" value="{{ bookmark.pk }}">Apply</button>
+                {% endif %}
+              </form>
+            {% endif %}
+          {% endfor %}
+        </div>
+      {% endfor %}
+    {% endif %}
+    {% if page.has_other_pages %}
+      {% pagination page %}
+    {% endif %}
+  </main>
+{% endblock %}

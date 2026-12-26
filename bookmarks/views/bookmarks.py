@@ -2,14 +2,18 @@ import urllib.parse
 
 from django.conf import settings
 from django.contrib.auth.decorators import login_required
-from django.db.models import QuerySet
+from django.db.models import F, QuerySet
+from django.db.models.functions import Now
 from django.http import (
+    Http404,
+    HttpResponse,
     HttpResponseBadRequest,
     HttpResponseForbidden,
     HttpResponseRedirect,
 )
 from django.shortcuts import render
 from django.urls import reverse
+from django.views.decorators.http import require_POST
 
 from bookmarks import queries, utils
 from bookmarks.forms import BookmarkForm
@@ -37,6 +41,25 @@ from bookmarks.services.bookmarks import (
 from bookmarks.type_defs import HttpRequest
 from bookmarks.utils import get_safe_return_url
 from bookmarks.views import access, contexts, turbo
+
+
+@login_required
+@require_POST
+def record_access(request: HttpRequest):
+    if not request.user_profile.enable_access_tracking:
+        return HttpResponseForbidden()
+
+    bookmark_id = request.POST.get("bookmark_id", "")
+    if not bookmark_id.isdecimal() or len(bookmark_id) > 18:
+        return HttpResponseBadRequest()
+
+    # Don't touch date_modified or trigger metadata and snapshot refreshes.
+    updated = Bookmark.objects.filter(pk=bookmark_id, owner=request.user).update(
+        access_count=F("access_count") + 1, date_accessed=Now()
+    )
+    if not updated:
+        raise Http404
+    return HttpResponse(status=204)
 
 
 @login_required
@@ -276,13 +299,13 @@ def unarchive(request: HttpRequest, bookmark_id: int | str):
 def unshare(request: HttpRequest, bookmark_id: int | str):
     bookmark = access.bookmark_write(request, bookmark_id)
     bookmark.shared = False
-    bookmark.save()
+    bookmark.save(update_fields=["shared"])
 
 
 def mark_as_read(request: HttpRequest, bookmark_id: int | str):
     bookmark = access.bookmark_write(request, bookmark_id)
     bookmark.unread = False
-    bookmark.save()
+    bookmark.save(update_fields=["unread"])
 
 
 def create_html_snapshot(request: HttpRequest, bookmark_id: int | str):
@@ -312,7 +335,7 @@ def update_state(request: HttpRequest, bookmark_id: int | str):
     bookmark.is_archived = request.POST.get("is_archived") == "on"
     bookmark.unread = request.POST.get("unread") == "on"
     bookmark.shared = request.POST.get("shared") == "on"
-    bookmark.save()
+    bookmark.save(update_fields=["is_archived", "unread", "shared"])
 
 
 @login_required

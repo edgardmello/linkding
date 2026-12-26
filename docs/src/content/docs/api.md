@@ -127,6 +127,10 @@ response holds the bookmark data, otherwise it is `null`.
 Also returns a `metadata` property that contains metadata scraped from the website. Finally, the `auto_tags` property
 contains the tag names that would be automatically added when creating a bookmark for that URL.
 
+Pass `review_url=true` to request cleanup suggestions. When there is no exact match, the response can include
+`similar_bookmark_id` for one of your bookmarks that matches after removing common tracking parameters, or
+`clean_url` if a cleaner URL is available. These suggestions do not modify any bookmark.
+
 Example response:
 
 ```json

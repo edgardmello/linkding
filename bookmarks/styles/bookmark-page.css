@@ -472,8 +472,25 @@ ul.bookmark-list {
 }
 
 ld-bookmark-page {
+  @media (max-width: 600px) {
+    .section-header {
+      position: relative;
+    }
+
+    .section-header h1 {
+      padding-right: var(--unit-12);
+    }
+
+    .bulk-edit-active-toggle {
+      position: absolute;
+      top: 0;
+      right: 0;
+    }
+  }
+
   & .bulk-edit-bar {
     display: none;
+    flex-wrap: wrap;
     align-items: center;
     padding: var(--unit-1) 0;
     gap: var(--unit-2);

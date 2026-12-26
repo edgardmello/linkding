@@ -5,7 +5,7 @@ from django.conf import settings
 from django.contrib.auth.models import User
 from django.core.exceptions import ValidationError
 from django.db import connection
-from django.db.models import Case, CharField, Exists, OuterRef, Q, QuerySet, When
+from django.db.models import Case, CharField, Exists, F, OuterRef, Q, QuerySet, When
 from django.db.models.expressions import RawSQL
 from django.db.models.functions import Lower
 
@@ -37,13 +37,35 @@ def query_bookmarks(
     profile: UserProfile,
     search: BookmarkSearch,
 ) -> QuerySet:
-    return _base_bookmarks_query(user, profile, search).filter(is_archived=False)
+    return _owned_bookmarks_query(user, profile, search).filter(is_archived=False)
 
 
 def query_archived_bookmarks(
     user: User, profile: UserProfile, search: BookmarkSearch
 ) -> QuerySet:
-    return _base_bookmarks_query(user, profile, search).filter(is_archived=True)
+    return _owned_bookmarks_query(user, profile, search).filter(is_archived=True)
+
+
+def _owned_bookmarks_query(
+    user: User, profile: UserProfile, search: BookmarkSearch
+) -> QuerySet:
+    # Shared lists must never reveal another user's activity, even indirectly
+    # through the order or number of results.
+    query = _base_bookmarks_query(user, profile, search)
+    if not profile.enable_access_tracking or not user or user.pk != profile.user_id:
+        return query
+
+    if search.accessed == BookmarkSearch.FILTER_ACCESSED_YES:
+        query = query.filter(date_accessed__isnull=False)
+    elif search.accessed == BookmarkSearch.FILTER_ACCESSED_NO:
+        query = query.filter(date_accessed__isnull=True)
+
+    recent = F("date_accessed").desc(nulls_last=True)
+    if search.sort == BookmarkSearch.SORT_ACCESSED_DESC:
+        return query.order_by(recent, "-date_added", "-pk")
+    if search.sort == BookmarkSearch.SORT_ACCESS_COUNT_DESC:
+        return query.order_by("-access_count", recent, "-date_added", "-pk")
+    return query
 
 
 def query_shared_bookmarks(

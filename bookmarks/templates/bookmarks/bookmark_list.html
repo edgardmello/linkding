@@ -16,7 +16,8 @@
             <div class="title">
               {% if not bookmark_list.is_preview %}
                 <label class="form-checkbox bulk-edit-checkbox">
-                  <input type="checkbox" name="bookmark_id" value="{{ bookmark_item.id }}">
+                  <input type="checkbox" name="bookmark_id" value="{{ bookmark_item.id }}"
+                         aria-label="Select {{ bookmark_item.title }}">
                   <i class="form-icon"></i>
                 </label>
               {% endif %}
@@ -24,6 +25,7 @@
                 <img class="favicon" src="{% static bookmark_item.favicon_file %}" alt="">
               {% endif %}
               <a href="{{ bookmark_item.url }}"
+                 {% if bookmark_item.is_editable and request.user_profile.enable_access_tracking %}data-access-id="{{ bookmark_item.id }}"{% endif %}
                  target="{{ bookmark_list.link_target }}"
                  rel="noopener">
                 <span>{{ bookmark_item.title }}</span>
@@ -32,6 +34,7 @@
             {% if bookmark_list.show_url %}
               <div class="url-path truncate">
                 <a href="{{ bookmark_item.url }}"
+                   {% if bookmark_item.is_editable and request.user_profile.enable_access_tracking %}data-access-id="{{ bookmark_item.id }}"{% endif %}
                    target="{{ bookmark_list.link_target }}"
                    rel="noopener"
                    class="url-display">{{ bookmark_item.url }}</a>

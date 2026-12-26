@@ -34,6 +34,7 @@ from bookmarks.services import (
     bookmarks,
     bundles,
     tags,
+    url_cleanup,
     website_loader,
 )
 from bookmarks.type_defs import HttpRequest
@@ -186,14 +187,21 @@ class BookmarkViewSet(
                     exc_info=e,
                 )
 
-        return Response(
-            {
-                "bookmark": existing_bookmark_data,
-                "metadata": metadata.to_dict(),
-                "auto_tags": auto_tags,
-            },
-            status=status.HTTP_200_OK,
-        )
+        result = {
+            "bookmark": existing_bookmark_data,
+            "metadata": metadata.to_dict(),
+            "auto_tags": auto_tags,
+        }
+        # A probable match must never trigger the exact-match update path.
+        if url and not bookmark and request.GET.get("review_url") == "true":
+            similar = url_cleanup.find_similar(request.user, url)
+            if similar:
+                result["similar_bookmark_id"] = similar.pk
+            else:
+                clean = url_cleanup.clean_url(url)
+                if clean != url:
+                    result["clean_url"] = clean
+        return Response(result, status=status.HTTP_200_OK)
 
     @action(methods=["post"], detail=False)
     def singlefile(self, request: HttpRequest):

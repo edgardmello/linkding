@@ -206,6 +206,20 @@ class BookmarkListContext:
         self.search = search
         self.query_is_valid = request_context.query_is_valid
         self.query_error_message = request_context.query_error_message
+        self.filter_labels = self._filter_labels(search)
+        self.is_filtered = bool(search.q or self.filter_labels)
+        if self.is_filtered:
+            # Explicitly turn off saved filters for this visit, keeping the sort.
+            cleared = BookmarkSearch(
+                sort=search.sort,
+                unread="off",
+                shared="off",
+                accessed="off",
+                preferences=search.defaults,
+            )
+            self.clear_search_url = self.generate_return_url(
+                cleared, request_context.index_url
+            )
 
         query_set = request_context.get_bookmark_query_set(self.search)
         page_number = request.GET.get("page")
@@ -240,6 +254,52 @@ class BookmarkListContext:
         self.collapse_side_panel = user_profile.collapse_side_panel
         self.is_preview = False
         self.snapshot_feature_enabled = settings.LD_ENABLE_SNAPSHOTS
+
+    def _filter_labels(self, search: BookmarkSearch) -> list[str]:
+        labels = []
+        if search.bundle:
+            labels.append(search.bundle.name)
+        if search.user and self.search_mode == "shared":
+            labels.append(f"By {search.user}")
+        filters = [
+            (search.unread, BookmarkSearchForm.FILTER_UNREAD_CHOICES),
+            (search.shared, BookmarkSearchForm.FILTER_SHARED_CHOICES),
+        ]
+        if (
+            self.search_mode != "shared"
+            and self.request.user_profile.enable_access_tracking
+        ):
+            filters.append(
+                (search.accessed, BookmarkSearchForm.FILTER_ACCESSED_CHOICES)
+            )
+        for value, choices in filters:
+            if value in ("yes", "no"):
+                labels.append(dict(choices)[value])
+        if search.added_since:
+            labels.append(f"Added since {search.added_since}")
+        if search.modified_since:
+            labels.append(f"Modified since {search.modified_since}")
+        return labels
+
+    @property
+    def bundle_query(self):
+        search = self.search
+        # A bundle cannot contain other bundles, time limits or access history.
+        if (
+            not self.query_is_valid
+            or not self.is_filtered
+            or search.bundle
+            or search.added_since
+            or search.modified_since
+            or (
+                self.request.user_profile.enable_access_tracking
+                and search.accessed != "off"
+            )
+        ):
+            return ""
+        return urllib.parse.urlencode(
+            {"q": search.q, "unread": search.unread, "shared": search.shared}
+        )
 
     @staticmethod
     def generate_return_url(search: BookmarkSearch, base_url: str, page: int = None):

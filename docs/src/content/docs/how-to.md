@@ -5,6 +5,20 @@ description: "Collection of tips and tricks around using linkding"
 
 Collection of tips and tricks around using linkding.
 
+## Review your bookmarks
+
+Open **Settings → Bookmark maintenance**. The tools include your own active and archived bookmarks.
+
+- **Duplicates** groups URLs that match after normalizing them and ignoring common tracking parameters. Open a title to review the bookmark and its notes. Bookmarks stay separate until you decide what to keep.
+- **URL cleanup** shows the original and proposed URLs. Use **Apply** to remove tracking parameters such as `utm_source` and `fbclid` from one bookmark. If the clean URL is already saved, review the duplicates instead. The new bookmark form also offers cleanup when applicable.
+- **Link checks** contacts websites from your Linkding server only when you choose **Check** or **Check this page** (up to 50 links). This requires the background worker. Refresh the list to see the results. Use the **Unchecked** filter to work through a large library. A confirmed HTTP 404 or 410 is marked **Broken**. A login requirement, rate limit or connection error can prevent verification even when a page works in your browser.
+
+## Find frequently opened bookmarks
+
+Enable **Track bookmark opens** in **Settings → General**. The browser reports opens from the Linkding web interface for your own bookmarks. Linkding stores the count and last opening time per bookmark. You can see both in the bookmark details. Turning tracking off stops recording and preserves the counts.
+
+Open search preferences to sort by **Recently opened** or **Most opened**, or filter by **Never opened**. The filter only reflects opens recorded while the setting was enabled. It is independent of the read/unread flag.
+
 ## Using the bookmarklet on Android/Chrome
 
 This how-to explains the usage of the standard linkding bookmarklet on Android / Chrome. 

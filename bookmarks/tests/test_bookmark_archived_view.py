@@ -305,7 +305,7 @@ class BookmarkArchivedViewTestCase(
 
         self.assertInHTML(
             """
-          <select name="bulk_action" class="form-select select-sm">
+          <select name="bulk_action" class="form-select select-sm" aria-label="Bulk action">
             <option value="bulk_unarchive">Unarchive</option>
             <option value="bulk_delete">Delete</option>
             <option value="bulk_tag">Add tags</option>
@@ -326,7 +326,7 @@ class BookmarkArchivedViewTestCase(
 
         self.assertInHTML(
             """
-          <select name="bulk_action" class="form-select select-sm">
+          <select name="bulk_action" class="form-select select-sm" aria-label="Bulk action">
             <option value="bulk_unarchive">Unarchive</option>
             <option value="bulk_delete">Delete</option>
             <option value="bulk_tag">Add tags</option>
@@ -351,7 +351,7 @@ class BookmarkArchivedViewTestCase(
 
         self.assertInHTML(
             """
-          <select name="bulk_action" class="form-select select-sm">
+          <select name="bulk_action" class="form-select select-sm" aria-label="Bulk action">
             <option value="bulk_unarchive">Unarchive</option>
             <option value="bulk_delete">Delete</option>
             <option value="bulk_tag">Add tags</option>
@@ -378,7 +378,7 @@ class BookmarkArchivedViewTestCase(
 
         self.assertInHTML(
             """
-          <select name="bulk_action" class="form-select select-sm">
+          <select name="bulk_action" class="form-select select-sm" aria-label="Bulk action">
             <option value="bulk_unarchive">Unarchive</option>
             <option value="bulk_delete">Delete</option>
             <option value="bulk_tag">Add tags</option>

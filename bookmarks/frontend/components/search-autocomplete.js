@@ -1,5 +1,6 @@
 import { html } from "lit";
 import { api } from "../api.js";
+import { recordBookmarkAccess } from "../utils/bookmark-access.js";
 import { TurboLitElement } from "../utils/element.js";
 import {
   clampText,
@@ -18,6 +19,11 @@ export class SearchAutocomplete extends TurboLitElement {
     inputValue: { type: String, attribute: "input-value" },
     mode: { type: String },
     user: { type: String },
+    bundle: { type: String },
+    sort: { type: String },
+    addedSince: { type: String, attribute: "added-since" },
+    modifiedSince: { type: String, attribute: "modified-since" },
+    accessed: { type: String },
     shared: { type: String },
     unread: { type: String },
     target: { type: String },
@@ -183,6 +189,11 @@ export class SearchAutocomplete extends TurboLitElement {
       const path = this.mode ? `/${this.mode}` : "";
       const suggestionSearch = {
         user: this.user,
+        bundle: this.bundle,
+        sort: this.sort,
+        added_since: this.addedSince,
+        modified_since: this.modifiedSince,
+        accessed: this.accessed,
         shared: this.shared,
         unread: this.unread,
         q: this.inputValue,
@@ -239,6 +250,7 @@ export class SearchAutocomplete extends TurboLitElement {
     }
     if (suggestion.type === "bookmark") {
       window.open(suggestion.bookmark.url, this.target);
+      if (this.mode !== "shared") recordBookmarkAccess(suggestion.bookmark.id);
       this.close();
     }
     if (suggestion.type === "tag") {
@@ -285,6 +297,7 @@ export class SearchAutocomplete extends TurboLitElement {
             <a
               href="#"
               @mousedown=${(e) => {
+                if (e.button > 1) return;
                 e.preventDefault();
                 this.completeSuggestion(suggestion);
               }}

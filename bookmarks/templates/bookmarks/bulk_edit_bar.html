@@ -2,10 +2,10 @@
 {% htmlmin %}
 <div class="bulk-edit-bar">
   <label class="form-checkbox bulk-edit-checkbox all">
-    <input type="checkbox">
+    <input type="checkbox" aria-label="Select all on this page">
     <i class="form-icon"></i>
   </label>
-  <select name="bulk_action" class="form-select select-sm">
+  <select name="bulk_action" class="form-select select-sm" aria-label="Bulk action">
     {% if not 'bulk_archive' in bookmark_list.bulk_edit_disabled_actions %}
       <option value="bulk_archive">Archive</option>
     {% endif %}

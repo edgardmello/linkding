@@ -13,9 +13,9 @@
           <li class="menu-item">
             <a href="{% url 'linkding:bundles.index' %}" class="menu-link">Manage bundles</a>
           </li>
-          {% if bookmark_list.search.q %}
+          {% if bookmark_list.bundle_query %}
             <li class="menu-item">
-              <a href="{% url 'linkding:bundles.new' %}?q={{ bookmark_list.search.q|urlencode }}"
+              <a href="{% url 'linkding:bundles.new' %}?{{ bookmark_list.bundle_query }}"
                  class="menu-link">Create
               bundle from search</a>
             </li>

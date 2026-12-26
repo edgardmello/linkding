@@ -29,4 +29,32 @@
   & .form-group {
     margin-bottom: var(--unit-4);
   }
+
+  .maintenance-group {
+    border-top: var(--border-width) solid var(--border-color);
+    padding: var(--unit-2) 0;
+  }
+
+  .maintenance-actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--unit-3);
+    margin: var(--unit-2) 0;
+
+    & > div {
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+
+    & > a,
+    & > button {
+      flex-shrink: 0;
+    }
+  }
+
+  &.maintenance > .maintenance-actions {
+    flex-wrap: wrap;
+    margin-bottom: var(--unit-4);
+  }
 }

@@ -71,13 +71,34 @@ def update_bookmark(bookmark: Bookmark, tag_string, current_user: User):
     # Detect URL change
     original_bookmark = Bookmark.objects.get(id=bookmark.id)
     has_url_changed = original_bookmark.url != bookmark.url
+    fields = [
+        "title",
+        "description",
+        "notes",
+        "unread",
+        "shared",
+        "is_archived",
+        "date_added",
+        "date_modified",
+    ]
+    if has_url_changed:
+        bookmark.clear_link_check()
+        fields.extend(
+            [
+                "url",
+                "url_normalized",
+                "link_status",
+                "link_http_status",
+                "link_checked_at",
+            ]
+        )
     # Same atomicity as create: tags and the row must land together.
     with transaction.atomic():
         # Update tag list
         _update_bookmark_tags(bookmark, tag_string, current_user)
         # Update dates
         bookmark.date_modified = timezone.now()
-        bookmark.save()
+        bookmark.save(update_fields=fields)
     # Update favicon
     tasks.load_favicon(current_user, bookmark)
     # Update preview image
@@ -98,13 +119,13 @@ def enhance_with_website_metadata(bookmark: Bookmark):
     if not bookmark.description:
         bookmark.description = metadata.description or ""
 
-    bookmark.save()
+    bookmark.save(update_fields=["title", "description"])
 
 
 def archive_bookmark(bookmark: Bookmark):
     bookmark.is_archived = True
     bookmark.date_modified = timezone.now()
-    bookmark.save()
+    bookmark.save(update_fields=["is_archived", "date_modified"])
     return bookmark
 
 
@@ -119,7 +140,7 @@ def archive_bookmarks(bookmark_ids: [int | str], current_user: User):
 def unarchive_bookmark(bookmark: Bookmark):
     bookmark.is_archived = False
     bookmark.date_modified = timezone.now()
-    bookmark.save()
+    bookmark.save(update_fields=["is_archived", "date_modified"])
     return bookmark
 
 

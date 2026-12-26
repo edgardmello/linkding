@@ -13,7 +13,7 @@
         <div class="header-controls">
           {% bookmark_search bookmark_list.search mode=bookmark_list.search_mode %}
           {% if bookmark_list.bulk_edit_enabled %}
-            <button class="btn hide-sm ml-2 bulk-edit-active-toggle" title="Bulk edit">
+            <button class="btn ml-2 bulk-edit-active-toggle" title="Bulk edit" aria-pressed="false">
               <svg width="20px" height="20px">
                 <use href="{% static 'icons.svg' %}?v={{ app_version }}#bulk-edit"></use>
               </svg>
@@ -24,6 +24,12 @@
           </ld-filter-drawer-trigger>
         </div>
       </div>
+      {% if bookmark_list.filter_labels %}
+        <div class="text-small text-secondary mt-2">
+          {{ bookmark_list.filter_labels|join:" · " }}
+          <a class="ml-2" href="{{ bookmark_list.clear_search_url }}">Clear search and filters</a>
+        </div>
+      {% endif %}
       {# Show tag details when the user searches for a single tag #}
       {% if tag_cloud.tag_details %}
       {% with details=tag_cloud.tag_details %}
@@ -56,6 +62,7 @@
       {% endwith %}
       {% endif %}
       <form class="bookmark-actions"
+            {% if request.user.is_authenticated and request.user_profile.enable_access_tracking %}data-access-url="{% url 'linkding:bookmarks.access' %}"{% endif %}
             action="{{ bookmark_list.action_url|safe }}"
             method="post"
             autocomplete="off">

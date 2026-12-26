@@ -95,6 +95,36 @@ class BookmarkIndexViewTestCase(
         self.assertVisibleBookmarks(response, visible_bookmarks)
         self.assertInvisibleBookmarks(response, invisible_bookmarks)
 
+    def test_clear_filters_retains_sort_and_overrides_saved_defaults_for_one_visit(
+        self,
+    ):
+        profile = self.user.profile
+        profile.search_preferences = {"unread": "yes"}
+        profile.save()
+        bookmark = self.setup_bookmark(unread=False)
+        bundle = self.setup_bundle(name="Articles")
+        url = reverse("linkding:bookmarks.index")
+        response = self.client.get(
+            url,
+            {"q": "python", "bundle": bundle.id, "sort": "title_asc", "shared": "no"},
+        )
+        self.assertContains(response, "No matching bookmarks")
+        self.assertContains(response, "Articles · Unread · Unshared")
+        soup = self.make_soup(response.content.decode())
+        link = soup.find("a", string="Clear search and filters")
+        self.assertEqual(link["href"], url + "?sort=title_asc&unread=off")
+        cleared = self.client.get(link["href"])
+        self.assertContains(cleared, bookmark.title)
+        self.assertNotContains(cleared, "Clear search and filters")
+        profile.refresh_from_db()
+        self.assertEqual(profile.search_preferences, {"unread": "yes"})
+
+    def test_clear_filters_stays_on_archive(self):
+        url = reverse("linkding:bookmarks.archived")
+        response = self.client.get(url, {"shared": "yes"})
+        soup = self.make_soup(response.content.decode())
+        self.assertEqual(soup.find("a", string="Clear search and filters")["href"], url)
+
     def test_should_list_tags_for_unarchived_and_user_owned_bookmarks(self):
         other_user = User.objects.create_user(
             "otheruser", "otheruser@example.com", "password123"
@@ -309,7 +339,7 @@ class BookmarkIndexViewTestCase(
 
         self.assertInHTML(
             """
-          <select name="bulk_action" class="form-select select-sm">
+          <select name="bulk_action" class="form-select select-sm" aria-label="Bulk action">
             <option value="bulk_archive">Archive</option>
             <option value="bulk_delete">Delete</option>
             <option value="bulk_tag">Add tags</option>
@@ -330,7 +360,7 @@ class BookmarkIndexViewTestCase(
 
         self.assertInHTML(
             """
-          <select name="bulk_action" class="form-select select-sm">
+          <select name="bulk_action" class="form-select select-sm" aria-label="Bulk action">
             <option value="bulk_archive">Archive</option>
             <option value="bulk_delete">Delete</option>
             <option value="bulk_tag">Add tags</option>
@@ -355,7 +385,7 @@ class BookmarkIndexViewTestCase(
 
         self.assertInHTML(
             """
-          <select name="bulk_action" class="form-select select-sm">
+          <select name="bulk_action" class="form-select select-sm" aria-label="Bulk action">
             <option value="bulk_archive">Archive</option>
             <option value="bulk_delete">Delete</option>
             <option value="bulk_tag">Add tags</option>
@@ -382,7 +412,7 @@ class BookmarkIndexViewTestCase(
 
         self.assertInHTML(
             """
-          <select name="bulk_action" class="form-select select-sm">
+          <select name="bulk_action" class="form-select select-sm" aria-label="Bulk action">
             <option value="bulk_archive">Archive</option>
             <option value="bulk_delete">Delete</option>
             <option value="bulk_tag">Add tags</option>

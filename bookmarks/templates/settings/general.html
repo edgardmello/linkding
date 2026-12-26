@@ -77,6 +77,14 @@
           {% endformhelp %}
         </div>
         <div class="form-group">
+          {% formfield form.enable_access_tracking label="Track bookmark opens" has_help=True %}
+          {% formhelp form.enable_access_tracking %}
+            Keep a private count and last opened date for your own links opened in Linkding.
+            Use search preferences to sort by activity or find links you have never opened.
+            Turning this off stops recording and keeps existing counts.
+          {% endformhelp %}
+        </div>
+        <div class="form-group">
           {% formlabel form.items_per_page "Items per page" %}
           {% formfield form.items_per_page has_help=True class="width-25 width-sm-100" min="10" %}
           {{ form.items_per_page.errors }}

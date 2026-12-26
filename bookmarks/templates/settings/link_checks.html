@@ -1,0 +1,53 @@
+<p>
+  Checks contact the saved websites from this server. Only HTTP 404 and 410 are marked as broken.
+  Restricted or inconclusive links may still work in your browser.
+</p>
+{% if checks_disabled %}
+  <p class="text-warning">Link checks are unavailable because background tasks are disabled.</p>
+{% endif %}
+<div class="maintenance-actions">
+  <ld-form data-form-reset>
+    <form method="get" class="input-group">
+      <input type="hidden" name="tab" value="checks">
+      <select name="state"
+              class="form-select"
+              aria-label="Link status"
+              data-submit-on-change>
+        {% for key, label, count in states %}
+          <option value="{{ key }}" {% if state == key %}selected{% endif %}>{{ label }} ({{ count }})</option>
+        {% endfor %}
+      </select>
+      <button class="btn input-group-btn">Refresh</button>
+    </form>
+  </ld-form>
+  {% if page and not checks_disabled %}
+    <button class="btn btn-primary" form="check-links" name="check" value="page">
+      Check this page ({{ page|length }})
+    </button>
+  {% endif %}
+</div>
+<form id="check-links" method="post">
+  {% csrf_token %}
+  {% for bookmark in page %}
+    <div class="maintenance-group">
+      {% include "settings/maintenance_bookmark.html" %}
+      <div class="maintenance-actions">
+        <div class="text-small">
+          <span {% if bookmark.link_status == "broken" %}class="text-error"{% endif %}>
+            {{ bookmark.status_label }}
+            {% if bookmark.link_http_status %}({{ bookmark.link_http_status }}){% endif %}
+          </span>
+          {% if bookmark.link_checked_at %}
+            <span class="text-secondary">· {{ bookmark.link_checked_at|date:"SHORT_DATETIME_FORMAT" }}</span>
+          {% endif %}
+        </div>
+        {% if not checks_disabled %}
+          <input type="hidden" name="bookmark_id" value="{{ bookmark.pk }}">
+          <button class="btn btn-sm" name="check" value="{{ bookmark.pk }}">Check</button>
+        {% endif %}
+      </div>
+    </div>
+  {% empty %}
+    <p>No bookmarks match this filter.</p>
+  {% endfor %}
+</form>

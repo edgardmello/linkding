@@ -108,7 +108,8 @@ class BookmarkPage extends HeadlessElement {
   }
 
   onToggleBulkEdit() {
-    this.classList.toggle("active");
+    const active = this.classList.toggle("active");
+    this.activeToggle.setAttribute("aria-pressed", String(active));
   }
 
   onBulkActionChange() {

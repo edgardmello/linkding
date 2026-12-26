@@ -1074,9 +1074,16 @@ class BookmarkListTemplateTest(TestCase, BookmarkFactoryMixin, HtmlTestMixin):
         self.setup_bookmark(title="Test Bookmark")
         html = self.render_template(url="/bookmarks?q=nonexistent")
 
-        self.assertInHTML(
-            '<p class="empty-title h5">You have no bookmarks yet</p>', html
+        self.assertInHTML('<p class="empty-title h5">No matching bookmarks</p>', html)
+        self.assertInHTML('<a href="/bookmarks">Clear search</a>', html)
+
+    def test_empty_archive_and_shared_lists_do_not_prompt_to_add_bookmarks(self):
+        archive = self.render_template(
+            context_type=contexts.ArchivedBookmarkListContext
         )
+        shared = self.render_template(context_type=contexts.SharedBookmarkListContext)
+        self.assertIn("No archived bookmarks", archive)
+        self.assertIn("No shared bookmarks", shared)
 
     def test_empty_state_with_invalid_query(self):
         self.setup_bookmark()
@@ -1094,9 +1101,7 @@ class BookmarkListTemplateTest(TestCase, BookmarkFactoryMixin, HtmlTestMixin):
         html = self.render_template(url="/bookmarks?q=(test")
 
         # With legacy search, search queries are not validated
-        self.assertInHTML(
-            '<p class="empty-title h5">You have no bookmarks yet</p>', html
-        )
+        self.assertInHTML('<p class="empty-title h5">No matching bookmarks</p>', html)
 
     def test_pagination_is_not_sticky_by_default(self):
         self.setup_bookmark()

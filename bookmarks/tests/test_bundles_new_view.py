@@ -93,7 +93,7 @@ class BundleNewViewTestCase(TestCase, BookmarkFactoryMixin, HtmlTestMixin):
         self.assertEqual(search_field.get("value"), "machine learning")
         self.assertEqual(all_tags_field.get("input-value"), "python ai")
 
-    def test_should_ignore_special_search_commands(self):
+    def test_should_keep_unread_and_warn_for_unsupported_special_search_commands(self):
         query = "python tutorial !untagged !unread"
         url = reverse("linkding:bundles.new") + "?" + urlencode({"q": query})
         response = self.client.get(url)
@@ -104,6 +104,54 @@ class BundleNewViewTestCase(TestCase, BookmarkFactoryMixin, HtmlTestMixin):
 
         self.assertEqual(search_field.get("value"), "python tutorial")
         self.assertEqual(all_tags_field.get("input-value"), "")
+        self.assertContains(response, "Some search conditions cannot be saved")
+        self.assertEqual(response.context["form"]["filter_unread"].value(), "yes")
+
+    def test_create_from_search_preserves_tag_alternatives_and_filters(self):
+        home = self.setup_tag(name="home")
+        python = self.setup_tag(name="python")
+        match1 = self.setup_bookmark(tags=[home], unread=True)
+        match2 = self.setup_bookmark(tags=[python], unread=True)
+        self.setup_bookmark(tags=[home], unread=False)
+        self.setup_bookmark(tags=[python], unread=True, shared=True)
+        search = self.client.get(
+            reverse("linkding:bookmarks.index"),
+            {"q": "#home or #python", "unread": "yes", "shared": "no"},
+        )
+        soup = self.make_soup(search.content.decode())
+        link = soup.select_one(f'a[href^="{reverse("linkding:bundles.new")}?"]')
+        response = self.client.get(link["href"])
+        form = response.context["form"]
+        self.assertEqual(form["any_tags"].value(), "home python")
+        self.assertFalse(form["all_tags"].value())
+        self.assertFalse(form["search"].value())
+        self.assertEqual(form["filter_unread"].value(), "yes")
+        self.assertEqual(form["filter_shared"].value(), "no")
+        self.assertContains(response, "Found 2 bookmarks matching this bundle")
+        self.assertContains(response, match1.title)
+        self.assertContains(response, match2.title)
+
+    def test_mixed_boolean_search_does_not_turn_operators_into_required_terms(self):
+        response = self.client.get(
+            reverse("linkding:bundles.new"),
+            {"q": "python and (#docs or #guide) not #old"},
+        )
+        form = response.context["form"]
+        self.assertEqual(form["search"].value(), "python")
+        self.assertEqual(form["any_tags"].value(), "docs guide")
+        self.assertEqual(form["excluded_tags"].value(), "old")
+        self.assertNotContains(response, "Some search conditions cannot be saved")
+
+    def test_unsupported_disjunction_is_not_silently_converted_to_required_terms(self):
+        response = self.client.get(
+            reverse("linkding:bundles.new"), {"q": "python or rust"}
+        )
+        self.assertContains(response, "Some search conditions cannot be saved")
+        self.assertFalse(response.context["form"]["search"].value())
+
+    def test_invalid_search_length_does_not_break_preview(self):
+        response = self.client.get(reverse("linkding:bundles.new"), {"q": "x" * 257})
+        self.assertContains(response, "Check the bundle filters")
 
     def test_should_not_prefill_when_no_query_parameter(self):
         response = self.client.get(reverse("linkding:bundles.new"))
