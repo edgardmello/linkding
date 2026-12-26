@@ -2,7 +2,7 @@
 title: Search
 ---
 
-linkding provides a comprehensive search function for finding bookmarks. This guide gives on overview of the search capabilities and provides some examples.
+Start typing to filter the bookmark list. Results update after a short pause. Press Enter to search immediately or Escape to dismiss suggestions. Clearing the field restores the list with the current filters. Each new search starts on the first page.
 
 ## Search Expressions
 

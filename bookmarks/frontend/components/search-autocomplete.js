@@ -8,6 +8,7 @@ import {
   getCurrentWord,
   getCurrentWordBounds,
 } from "../utils/input.js";
+import { LiveSearch } from "../utils/live-search.js";
 import { PositionController } from "../utils/position-controller.js";
 import { SearchHistory } from "../utils/search-history.js";
 import { cache } from "../utils/tag-cache.js";
@@ -60,6 +61,7 @@ export class SearchAutocomplete extends TurboLitElement {
     this.style.setProperty("--menu-max-height", "400px");
     this.input = this.querySelector("input");
     this.menu = this.querySelector(".menu");
+    this.liveSearch = new LiveSearch(this.input);
     // Track current search query after loading the page
     this.searchHistory.pushCurrent();
     this.updateSuggestions();
@@ -73,6 +75,7 @@ export class SearchAutocomplete extends TurboLitElement {
 
   disconnectedCallback() {
     super.disconnectedCallback();
+    this.liveSearch?.disconnect();
     this.close();
   }
 
@@ -87,12 +90,14 @@ export class SearchAutocomplete extends TurboLitElement {
 
   handleInput(e) {
     this.inputValue = e.target.value;
+    this.liveSearch.schedule(e.isComposing);
     // Discard suggestions that are still loading for the previous value
     this.loadSuggestionsId++;
     this.debouncedLoadSuggestions();
   }
 
   handleKeyDown(e) {
+    if (e.isComposing) return;
     // Enter
     if (
       this.isOpen &&
@@ -246,6 +251,7 @@ export class SearchAutocomplete extends TurboLitElement {
   completeSuggestion(suggestion) {
     if (suggestion.type === "search") {
       this.inputValue = suggestion.value;
+      this.liveSearch.schedule();
       this.close();
     }
     if (suggestion.type === "bookmark") {
@@ -260,6 +266,8 @@ export class SearchAutocomplete extends TurboLitElement {
         inputValue.substring(0, bounds.start) +
         `#${suggestion.tagName} ` +
         inputValue.substring(bounds.end);
+      this.inputValue = this.input.value;
+      this.liveSearch.schedule();
       this.close();
     }
   }
@@ -325,6 +333,7 @@ export class SearchAutocomplete extends TurboLitElement {
             placeholder="${this.inputPlaceholder}"
             autocomplete="off"
             .value="${this.inputValue}"
+            @compositionend=${this.handleInput}
             @input=${this.handleInput}
             @keydown=${this.handleKeyDown}
             @focus=${this.handleFocus}

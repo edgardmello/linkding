@@ -8,7 +8,7 @@
       <div class="section-header {% if bookmark_list.bulk_edit_enabled %}mb-0{% endif %}">
         <h1 id="main-heading">
           {{ bookmark_list.list_title }}
-          <span id="bookmark-count" class="text-secondary">{% include 'bookmarks/bookmark_count.html' %}</span>
+          <span id="bookmark-count" aria-live="polite" class="text-secondary">{% include 'bookmarks/bookmark_count.html' %}</span>
         </h1>
         <div class="header-controls">
           {% bookmark_search bookmark_list.search mode=bookmark_list.search_mode %}
@@ -24,43 +24,46 @@
           </ld-filter-drawer-trigger>
         </div>
       </div>
-      {% if bookmark_list.filter_labels %}
-        <div class="text-small text-secondary mt-2">
-          {{ bookmark_list.filter_labels|join:" · " }}
-          <a class="ml-2" href="{{ bookmark_list.clear_search_url }}">Clear search and filters</a>
-        </div>
-      {% endif %}
-      {# Show tag details when the user searches for a single tag #}
-      {% if tag_cloud.tag_details %}
-      {% with details=tag_cloud.tag_details %}
-        <div class="tag-details">
-            <h2 class="tag-heading">&num;{{ details.name }}</h2>
-            {% if details.has_description %}
-            <div class="tag-description">
-                {% markdown details.tag.description %}
-                <a class="tag-action" href="{% url 'linkding:tags.index' %}?search={{ details.name|urlencode }}">
-                    Edit tag description
-                </a>
-            </div>
-            {% else %}
-            <div class="tag-description blank">
-                No tag description provided.
-                <a href="{% url 'linkding:tags.index' %}?search={{ details.name|urlencode }}">
-                    Add one now?
-                </a>
-            </div>
-            {% endif %}
-            {% if details.has_related %}
-            <div class="tag-related">
-                This tag is frequently used with:
-                <span class="tags">
-                  {% for tag in details.related_tags %}<a href="?{{ tag.query_string }}">{{ tag.name }}</a>{% endfor %}
-                </span>
-            </div>
-            {% endif %}
-        </div>
-      {% endwith %}
-      {% endif %}
+      <div id="search-error" class="text-error text-small" role="alert" hidden>Search failed. Press Enter to retry.</div>
+      <div id="search-context">
+        {% if bookmark_list.filter_labels %}
+          <div class="text-small text-secondary mt-2">
+            {{ bookmark_list.filter_labels|join:" · " }}
+            <a class="ml-2" href="{{ bookmark_list.clear_search_url }}">Clear search and filters</a>
+          </div>
+        {% endif %}
+        {# Show tag details when the user searches for a single tag #}
+        {% if tag_cloud.tag_details %}
+        {% with details=tag_cloud.tag_details %}
+          <div class="tag-details">
+              <h2 class="tag-heading">&num;{{ details.name }}</h2>
+              {% if details.has_description %}
+              <div class="tag-description">
+                  {% markdown details.tag.description %}
+                  <a class="tag-action" href="{% url 'linkding:tags.index' %}?search={{ details.name|urlencode }}">
+                      Edit tag description
+                  </a>
+              </div>
+              {% else %}
+              <div class="tag-description blank">
+                  No tag description provided.
+                  <a href="{% url 'linkding:tags.index' %}?search={{ details.name|urlencode }}">
+                      Add one now?
+                  </a>
+              </div>
+              {% endif %}
+              {% if details.has_related %}
+              <div class="tag-related">
+                  This tag is frequently used with:
+                  <span class="tags">
+                    {% for tag in details.related_tags %}<a href="?{{ tag.query_string }}">{{ tag.name }}</a>{% endfor %}
+                  </span>
+              </div>
+              {% endif %}
+          </div>
+        {% endwith %}
+        {% endif %}
+      </div>
       <form class="bookmark-actions"
             {% if request.user.is_authenticated and request.user_profile.enable_access_tracking %}data-access-url="{% url 'linkding:bookmarks.access' %}"{% endif %}
             action="{{ bookmark_list.action_url|safe }}"
