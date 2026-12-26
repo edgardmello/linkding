@@ -26,6 +26,10 @@
     </button>
   {% endif %}
 </div>
+{% if pending %}<p role="status">{{ pending }} pending. Refresh to see results.</p>{% endif %}
+{% if not checks_disabled or broken %}
+  {% include "settings/maintenance_toolbar.html" %}
+{% endif %}
 <form id="check-links" method="post">
   {% csrf_token %}
   {% for bookmark in page %}

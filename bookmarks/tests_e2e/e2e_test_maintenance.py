@@ -56,3 +56,47 @@ class MaintenanceE2ETestCase(LinkdingE2ETestCase):
         self.assertTrue(
             page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         )
+
+    def test_bulk_cleanup_and_keep_choice(self):
+        for i in range(26):
+            self.setup_bookmark(url=f"https://example.org/{i}?utm_source=one")
+        url = reverse("linkding:settings.maintenance")
+        page = self.open(url + "?tab=tracking")
+        page.set_viewport_size({"width": 375, "height": 812})
+        page.get_by_label("Select page").check()
+        expect(page.locator("[data-count]")).to_have_text("25 selected")
+        page.get_by_label("Select all").check()
+        expect(page.locator("[data-count]")).to_have_text("26 selected")
+        page.get_by_role("button", name="Clean selected").click()
+        page.get_by_role("button", name="Confirm").click()
+        expect(page.get_by_role("alert")).to_contain_text("Cleaned 26 URLs")
+        copy = self.setup_bookmark(url="https://example.org/0?fbclid=x")
+        page.get_by_role("link", name="Duplicates").click()
+        page.get_by_label("Select all").check()
+        page.get_by_label("Keep").last.check()
+        page.get_by_role("button", name="Archive copies").click()
+        page.get_by_role("button", name="Confirm").click()
+        expect(page.get_by_role("alert")).to_contain_text("Archived 1 duplicate")
+        copy.refresh_from_db()
+        self.assertFalse(copy.is_archived)
+
+    @override_settings(LD_DISABLE_BACKGROUND_TASKS=False)
+    def test_archive_selected_broken_link(self):
+        broken = self.setup_bookmark()
+        broken.link_status = "broken"
+        broken.link_http_status = 404
+        broken.save(update_fields=["link_status", "link_http_status"])
+        self.setup_bookmark()
+        page = self.open(reverse("linkding:settings.maintenance") + "?tab=checks")
+        page.set_viewport_size({"width": 375, "height": 812})
+        page.get_by_label("Select all").check()
+        page.locator("input[name=selected]:not([data-broken])").uncheck()
+        expect(page.locator("[data-count]")).to_have_text("1 selected")
+        page.get_by_role("button", name="Archive broken").click()
+        page.get_by_role("button", name="Confirm").click()
+        expect(page.get_by_role("alert")).to_contain_text("Archived 1 broken link")
+        broken.refresh_from_db()
+        self.assertTrue(broken.is_archived)
+        self.assertTrue(
+            page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        )

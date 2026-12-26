@@ -1,0 +1,29 @@
+{% if total %}
+  <form method="post" id="maintenance-selection" class="text-small">
+    {% csrf_token %}
+    {% if page.has_other_pages %}
+      <label><input type="checkbox" data-page> Select page</label>
+    {% endif %}
+    <label>
+      <input type="checkbox" {% if page.has_other_pages %}name="scope" value="all"{% endif %} data-total="{{ total }}">
+      Select all ({{ total }})
+    </label>
+    <span aria-live="polite" data-count>0 selected</span>
+    {% if tab == "duplicates" %}
+      <button class="btn btn-primary" name="bulk" value="archive" disabled
+              data-confirm data-question="Archive copies in {count} selected group(s)?">Archive copies</button>
+    {% elif tab == "tracking" %}
+      <button class="btn btn-primary" name="bulk" value="clean" disabled
+              data-confirm data-question="Remove trackers from {count} selected URL(s)?">Clean selected</button>
+    {% else %}
+      {% if not checks_disabled %}
+        <button class="btn btn-primary" name="bulk" value="check" disabled
+                data-confirm data-question="Check {count} selected link(s) from this server?">Check selected</button>
+      {% endif %}
+      {% if broken %}
+        <button class="btn" name="bulk" value="archive" disabled
+                data-broken-only data-confirm data-question="Archive only 404 and 410 links in this selection?">Archive broken</button>
+      {% endif %}
+    {% endif %}
+  </form>
+{% endif %}

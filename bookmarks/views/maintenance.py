@@ -11,7 +11,6 @@ from django.views.decorators.http import require_http_methods
 
 from bookmarks.models import Bookmark
 from bookmarks.services import link_check, url_cleanup
-from bookmarks.utils import normalize_url
 
 TABS = {"duplicates": "Duplicates", "tracking": "URL cleanup", "checks": "Link checks"}
 LINK_STATES = {
@@ -32,6 +31,8 @@ def maintenance(request):
     if tab not in TABS:
         return HttpResponseBadRequest()
     if request.method == "POST":
+        if "bulk" in request.POST:
+            return _bulk_action(request, bookmarks, tab)
         if tab == "tracking" and "clean" in request.POST:
             _clean_bookmark(request, bookmarks)
         elif tab == "checks" and "check" in request.POST:
@@ -61,32 +62,72 @@ def maintenance(request):
     if tab == "checks":
         context.update(_link_checks(bookmarks, number, request.GET.get("state")))
     else:
-        # Paginate whole duplicate groups. Only load titles for the current page.
-        if tab == "duplicates":
-            groups = url_cleanup.duplicate_groups(bookmarks)
-        else:
-            groups = [[pk] for pk in url_cleanup.cleanup_candidates(bookmarks)]
-        page = Paginator(groups, 25).get_page(number)
-        records = bookmarks.only("url", "title", "is_archived").in_bulk(
-            [pk for group in page for pk in group]
+        include_resolved = request.GET.get("resolved") == "yes"
+        groups = url_cleanup.review_groups(bookmarks, tab, include_resolved)
+        context.update(
+            page=Paginator(groups, 25).get_page(number),
+            total=sum(g["eligible"] for g in groups),
+            include_resolved=include_resolved,
         )
-        context["page"] = page
-        context["groups"] = [
-            [records[pk] for pk in group if pk in records] for group in page
-        ]
-        if tab == "tracking":
-            keys = {}
-            for bookmark in records.values():
-                bookmark.clean_url = url_cleanup.clean_url(bookmark.url)
-                keys[bookmark.pk] = normalize_url(bookmark.clean_url)
-            existing = set(
-                bookmarks.filter(url_normalized__in=keys.values()).values_list(
-                    "url_normalized", flat=True
-                )
-            )
-            for bookmark in records.values():
-                bookmark.has_clean_copy = keys[bookmark.pk] in existing
     return render(request, "settings/maintenance.html", context)
+
+
+@transaction.atomic
+def _bulk_action(request, bookmarks, tab):
+    action = request.POST["bulk"]
+    across = request.POST.get("scope") == "all"
+    values = request.POST.getlist("selected")
+    if not (across or values) or len(values) > 50 or not all(map(_valid_id, values)):
+        return HttpResponseBadRequest()
+    ids = {int(value) for value in values}
+    if tab == "checks":
+        state = request.GET.get("state", "all")
+        if state in LINK_STATES:
+            bookmarks = bookmarks.filter(link_status=state)
+        elif state != "all":
+            return HttpResponseBadRequest()
+        if not across:
+            bookmarks = bookmarks.filter(pk__in=ids)
+        if action == "check":
+            count = link_check.schedule_all(bookmarks, request.user.pk)
+            message = f"Queued {count} link check{'s' if count != 1 else ''}. Refresh to see results."
+        elif action == "archive":
+            count = bookmarks.filter(
+                is_archived=False, link_status="broken", link_http_status__in=[404, 410]
+            ).update(is_archived=True, date_modified=timezone.now())
+            message = f"Archived {count} broken link{'s' if count != 1 else ''}."
+        else:
+            return HttpResponseBadRequest()
+    else:
+        groups = [
+            group
+            for group in url_cleanup.review_groups(bookmarks.select_for_update(), tab)
+            if group["eligible"] and (across or group["id"] in ids)
+        ]
+        if tab == "tracking" and action == "clean":
+            count = url_cleanup.apply_cleanup(bookmarks, groups)
+            message = f"Cleaned {count} URL{'s' if count != 1 else ''}."
+            skipped = len(groups) - count
+            if skipped:
+                message += f" Skipped {skipped} conflicting URLs."
+        elif tab == "duplicates" and action == "archive":
+            copies = []
+            for group in groups:
+                keep = request.POST.get(f"keep_{group['id']}", str(group["id"]))
+                active = [b.pk for b in group["items"] if not b.is_archived]
+                if not _valid_id(keep) or int(keep) not in active:
+                    return HttpResponseBadRequest()
+                copies.extend(pk for pk in active if pk != int(keep))
+            count = 0
+            for start in range(0, len(copies), 500):
+                count += bookmarks.filter(
+                    pk__in=copies[start : start + 500], is_archived=False
+                ).update(is_archived=True, date_modified=timezone.now())
+            message = f"Archived {count} duplicate{'s' if count != 1 else ''}. No bookmarks were deleted."
+        else:
+            return HttpResponseBadRequest()
+    messages.success(request, message)
+    return redirect(request.get_full_path())
 
 
 def _valid_id(value):
@@ -137,6 +178,9 @@ def _link_checks(bookmarks, number, state):
         bookmark.status_label = LINK_STATES[bookmark.link_status]
     return {
         "state": state,
+        "total": page.paginator.count,
+        "broken": bookmarks.filter(link_status="broken", is_archived=False).count(),
+        "pending": counts.get("pending", 0),
         "page": page,
         "states": [("all", "All", sum(counts.values()))]
         + [(key, label, counts.get(key, 0)) for key, label in LINK_STATES.items()],

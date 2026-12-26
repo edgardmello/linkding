@@ -3,6 +3,7 @@
 from urllib.parse import unquote_plus, urlsplit
 
 from django.db.models import Q
+from django.utils import timezone
 
 from bookmarks.models import Bookmark
 from bookmarks.utils import normalize_url
@@ -64,21 +65,68 @@ def find_similar(user, url: str) -> Bookmark | None:
     return None
 
 
-def duplicate_groups(bookmarks):
-    # Only run a library-wide comparison when the owner opens the duplicates tab.
+def review_groups(bookmarks, tab, include_resolved=False):
+    """Build the same actionable groups for display and execution."""
+    records = bookmarks.only(
+        "id", "url", "url_normalized", "is_archived", "title"
+    ).order_by("date_added", "pk")
     groups = {}
-    for pk, url, normalized in bookmarks.values_list(
-        "pk", "url", "url_normalized"
-    ).iterator():
-        clean = clean_url(url)
-        key = normalized if clean == url and normalized else normalize_url(clean)
-        groups.setdefault(key, []).append(pk)
-    return [ids for ids in groups.values() if len(ids) > 1]
+    existing = set()
+    for bookmark in records.iterator():
+        normalized = bookmark.url_normalized or normalize_url(bookmark.url)
+        existing.add(normalized)
+        clean = clean_url(bookmark.url)
+        if tab == "tracking":
+            if clean != bookmark.url:
+                bookmark.clean_url = clean
+                groups[bookmark.pk] = [bookmark]
+        else:
+            key = normalized if clean == bookmark.url else normalize_url(clean)
+            bookmark.has_tracking = clean != bookmark.url
+            groups.setdefault(key, []).append(bookmark)
+
+    results = []
+    for items in groups.values():
+        if tab == "tracking":
+            item = items[0]
+            item.has_clean_copy = normalize_url(item.clean_url) in existing
+            eligible = not item.has_clean_copy
+        else:
+            if len(items) < 2:
+                continue
+            # Stable sort retains the oldest bookmark among equivalent choices.
+            items.sort(key=lambda item: (item.is_archived, item.has_tracking))
+            eligible = not items[1].is_archived
+            if not eligible and not include_resolved:
+                continue
+        results.append({"id": items[0].pk, "items": items, "eligible": eligible})
+    return results
 
 
-def cleanup_candidates(bookmarks):
-    for pk, url in (
-        bookmarks.filter(url__contains="?").values_list("pk", "url").iterator()
-    ):
-        if url != clean_url(url):
-            yield pk
+def apply_cleanup(bookmarks, groups):
+    """Reserve each target once, including collisions within the same batch."""
+    updates = []
+    reserved = set()
+    for group in groups:
+        item = group["items"][0]
+        key = normalize_url(item.clean_url)
+        if item.has_clean_copy or key in reserved:
+            continue
+        reserved.add(key)
+        item.url = item.clean_url
+        item.url_normalized = key
+        item.date_modified = timezone.now()
+        item.clear_link_check()
+        updates.append(item)
+    return bookmarks.bulk_update(
+        updates,
+        [
+            "url",
+            "url_normalized",
+            "date_modified",
+            "link_status",
+            "link_http_status",
+            "link_checked_at",
+        ],
+        batch_size=100,
+    )

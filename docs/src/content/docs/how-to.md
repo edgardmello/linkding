@@ -9,9 +9,11 @@ Collection of tips and tricks around using linkding.
 
 Open **Settings → Bookmark maintenance**. The tools include your own active and archived bookmarks.
 
-- **Duplicates** groups URLs that match after normalizing them and ignoring common tracking parameters. Open a title to review the bookmark and its notes. Bookmarks stay separate until you decide what to keep.
-- **URL cleanup** shows the original and proposed URLs. Use **Apply** to remove tracking parameters such as `utm_source` and `fbclid` from one bookmark. If the clean URL is already saved, review the duplicates instead. The new bookmark form also offers cleanup when applicable.
-- **Link checks** contacts websites from your Linkding server only when you choose **Check** or **Check this page** (up to 50 links). This requires the background worker. Refresh the list to see the results. Use the **Unchecked** filter to work through a large library. A confirmed HTTP 404 or 410 is marked **Broken**. A login requirement, rate limit or connection error can prevent verification even when a page works in your browser.
+Select individual rows, **Select page** or **Select all** across every page of the current filter. Confirm the action to run it once. Changing a row after selecting all limits the selection to the current page.
+
+- **Duplicates** groups matching URLs after normalization and removal of tracking parameters. **Archive copies** keeps one active bookmark per selected group. The default is the oldest tracker-free URL, or the oldest active bookmark if all have trackers. Choose **Keep** to override it. Archived copies retain their tags and notes. Use **Show resolved groups** to review them.
+- **URL cleanup** previews each change. Use **Apply** for one bookmark or **Clean selected** to remove parameters such as `utm_source` and `fbclid` in bulk. If multiple links would produce the same URL, only one is cleaned. Existing clean URLs are never overwritten.
+- **Link checks** contacts websites from your Linkding server on request using the background worker. Filter by **Unchecked**, select all and choose **Check selected** to check the remaining links. Refresh to see results. **Archive broken** only archives active bookmarks that returned HTTP 404 or 410. Restricted or inconclusive results are left alone.
 
 ## Find frequently opened bookmarks
 

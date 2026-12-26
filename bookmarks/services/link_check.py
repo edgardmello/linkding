@@ -41,6 +41,33 @@ def schedule_checks(bookmarks: QuerySet[Bookmark]) -> int:
     return count
 
 
+@transaction.atomic
+def schedule_all(bookmarks: QuerySet[Bookmark], owner_id: int) -> int:
+    """Claim a filtered selection and hand the fan-out to the worker."""
+    if settings.LD_DISABLE_BACKGROUND_TASKS:
+        return 0
+    started = timezone.now()
+    eligible = bookmarks.filter(owner_id=owner_id).exclude(
+        link_status="pending", link_checked_at__gte=started - PENDING_TIMEOUT
+    )
+    count = eligible.order_by().update(
+        link_status="pending", link_checked_at=started, link_http_status=None
+    )
+    if count:
+        transaction.on_commit(lambda: _dispatch_checks(owner_id, started))
+    return count
+
+
+@task(retries=1)
+def _dispatch_checks(owner_id, started):
+    pending = Bookmark.objects.filter(
+        owner_id=owner_id, link_status="pending", link_checked_at=started
+    )
+    ids = list(pending.order_by("pk").values_list("pk", flat=True))
+    for offset in range(0, len(ids), BATCH_SIZE):
+        _enqueue(ids[offset : offset + BATCH_SIZE], started)
+
+
 def _enqueue(ids: list[int], started: datetime):
     for bookmark_id in ids:
         try:

@@ -25,17 +25,34 @@
       {% if tab == "duplicates" %}
         <p>
           {{ page.paginator.count }} possible duplicate group{{ page.paginator.count|pluralize }}.
-          We compare active and archived URLs without tracking parameters. Nothing is merged or deleted.
+          Keep one active bookmark per group. We prefer a URL without trackers, then the oldest bookmark.
+          Copies go to the archive with their notes and tags.
+          {% if include_resolved %}
+            <a href="?tab=duplicates">Hide resolved groups</a>
+          {% else %}
+            <a href="?tab=duplicates&resolved=yes">Show resolved groups</a>
+          {% endif %}
         </p>
       {% else %}
         <p>
           {{ page.paginator.count }} URL{{ page.paginator.count|pluralize }} with tracking parameters.
-          Review each change before applying it.
+          Clean one or select several. Already saved URLs are skipped.
         </p>
       {% endif %}
-      {% for group in groups %}
+      {% include "settings/maintenance_toolbar.html" %}
+      {% for group in page %}
         <div class="maintenance-group">
-          {% for bookmark in group %}
+          {% if tab == "duplicates" %}
+            {% if group.eligible %}
+              <label>
+                <input type="checkbox" name="selected" form="maintenance-selection" value="{{ group.id }}">
+                Select group ({{ group.items|length }})
+              </label>
+            {% else %}
+              <span class="text-secondary">Resolved</span>
+            {% endif %}
+          {% endif %}
+          {% for bookmark in group.items %}
             {% include "settings/maintenance_bookmark.html" %}
             {% if tab == "tracking" %}
               <form method="post" class="maintenance-actions">
@@ -46,7 +63,7 @@
                   {{ bookmark.clean_url }}
                 </div>
                 {% if bookmark.has_clean_copy %}
-                  <a href="?tab=duplicates" class="text-small">Already saved</a>
+                  <a href="?tab=duplicates&resolved=yes" class="text-small">Already saved</a>
                 {% else %}
                   <button class="btn btn-sm" name="clean" value="{{ bookmark.pk }}">Apply</button>
                 {% endif %}

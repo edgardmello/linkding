@@ -1,5 +1,18 @@
 <div class="maintenance-actions">
-  <div>
+  {% if tab == "duplicates" %}
+    {% if group.eligible and not bookmark.is_archived %}
+      <label class="text-small">
+        <input type="radio" form="maintenance-selection" name="keep_{{ group.id }}"
+               value="{{ bookmark.pk }}" {% if forloop.first %}checked{% endif %}>
+        Keep
+      </label>
+    {% endif %}
+  {% elif group.eligible or tab == "checks" and not checks_disabled or broken %}
+    <input type="checkbox" name="selected" value="{{ bookmark.pk }}" form="maintenance-selection"
+           aria-label="Select {{ bookmark.resolved_title }}"
+           {% if bookmark.link_status == "broken" and not bookmark.is_archived %}data-broken{% endif %}>
+  {% endif %}
+  <div class="maintenance-title">
     {% if bookmark.is_archived %}
       {% url 'linkding:bookmarks.archived' as list_url %}
     {% else %}

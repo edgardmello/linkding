@@ -58,3 +58,37 @@
     margin-bottom: var(--unit-4);
   }
 }
+
+.maintenance {
+  #maintenance-selection {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: var(--body-color);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--unit-3);
+    padding: var(--unit-3) 0;
+  }
+
+  label {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--unit-1);
+    cursor: pointer;
+  }
+
+  input[type="checkbox"],
+  input[type="radio"] {
+    width: 1rem;
+    height: 1rem;
+    flex-shrink: 0;
+    accent-color: var(--primary-color);
+    cursor: pointer;
+  }
+
+  .maintenance-title {
+    flex: 1;
+  }
+}

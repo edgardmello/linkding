@@ -3,6 +3,7 @@ from unittest.mock import patch
 from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
+from huey.contrib.djhuey import HUEY as huey
 
 from bookmarks.models import Bookmark
 from bookmarks.services import (
@@ -207,3 +208,68 @@ class MaintenanceTests(TestCase, BookmarkFactoryMixin):
             self.assertEqual(response.status_code, 400)
         item.refresh_from_db()
         self.assertEqual(item.link_status, "")
+
+    def test_bulk_clean_skips_conflicts_and_other_owners(self):
+        other = self.setup_bookmark(user=self.setup_user(), url=self.original)
+        first = self.setup_bookmark(url=self.original, notes="keep")
+        second = self.setup_bookmark(url=self.original.replace("one", "two"))
+        self.setup_bookmark(url="https://example.org/b")
+        blocked = self.setup_bookmark(url="https://example.org/b?fbclid=x")
+        self.assertRedirects(
+            self.client.post(self.cleanup, {"bulk": "clean", "scope": "all"}),
+            self.cleanup,
+        )
+        first.refresh_from_db()
+        self.assertEqual(first.url, self.cleaned)
+        self.assertEqual(first.notes, "keep")
+        for item in (other, second, blocked):
+            original = item.url
+            item.refresh_from_db()
+            self.assertEqual(item.url, original)
+
+    def test_archive_selected_duplicates_only(self):
+        copy = self.setup_bookmark(url=self.original, notes="keep")
+        clean = self.setup_bookmark(url=self.cleaned)
+        self.setup_bookmark(url="https://example.org/b")
+        self.setup_bookmark(url="https://example.org/b?fbclid=x")
+        self.client.post(self.url, {"bulk": "archive", "selected": [clean.pk]})
+        self.assertEqual(list(Bookmark.objects.filter(is_archived=True)), [copy])
+        self.assertContains(self.client.get(self.url), "1 possible duplicate group")
+        self.assertContains(
+            self.client.get(self.url + "?resolved=yes"), "2 possible duplicate groups"
+        )
+
+    @override_settings(LD_DISABLE_BACKGROUND_TASKS=False)
+    @patch.object(link_check, "_enqueue")
+    def test_check_filtered_results_across_pages(self, enqueue):
+        self.addCleanup(setattr, huey, "immediate", huey.immediate)
+        huey.immediate = True
+        other = self.setup_bookmark(user=self.setup_user())
+        good = self.setup_bookmark()
+        Bookmark.objects.filter(pk=good.pk).update(link_status="ok")
+        ids = [self.setup_bookmark().pk for _ in range(51)]
+        with self.captureOnCommitCallbacks(execute=True):
+            self.client.post(self.checks + "&state=", {"bulk": "check", "scope": "all"})
+        self.assertEqual(
+            [c.args[0] for c in enqueue.call_args_list], [ids[:50], ids[50:]]
+        )
+        self.assertFalse(
+            Bookmark.objects.filter(
+                pk__in=[good.pk, other.pk], link_status="pending"
+            ).exists()
+        )
+
+    def test_only_archive_confirmed_broken_links(self):
+        broken = self.setup_bookmark()
+        failed = self.setup_bookmark()
+        Bookmark.objects.filter(pk=broken.pk).update(
+            link_status="broken", link_http_status=410
+        )
+        Bookmark.objects.filter(pk=failed.pk).update(
+            link_status="failed", link_http_status=503
+        )
+        self.assertEqual(
+            self.client.post(self.checks, {"bulk": "archive"}).status_code, 400
+        )
+        self.client.post(self.checks, {"bulk": "archive", "scope": "all"})
+        self.assertEqual(list(Bookmark.objects.filter(is_archived=True)), [broken])
