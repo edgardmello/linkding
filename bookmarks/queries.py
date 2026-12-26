@@ -1,6 +1,7 @@
 import contextlib
 import re
 
+import idna
 from django.conf import settings
 from django.contrib.auth.models import User
 from django.core.exceptions import ValidationError
@@ -37,7 +38,12 @@ def query_bookmarks(
     profile: UserProfile,
     search: BookmarkSearch,
 ) -> QuerySet:
-    return _owned_bookmarks_query(user, profile, search).filter(is_archived=False)
+    query = _owned_bookmarks_query(user, profile, search).filter(is_archived=False)
+    if user and user.pk == profile.user_id:
+        # reverse() on descending title sorts reverses every ordering column.
+        pin_order = "-is_pinned" if query.query.standard_ordering else "is_pinned"
+        query = query.order_by(pin_order, *query.query.order_by)
+    return query
 
 
 def query_archived_bookmarks(
@@ -89,6 +95,20 @@ def _quoted_word_pattern(term: str) -> str:
     return f"{boundary}{re.escape(term)}{boundary}"
 
 
+def _site_condition(term: str) -> Q:
+    """Match the hostname only, including subdomains and optional ports."""
+    domain = term.partition(":")[2].lower().rstrip(".")
+    try:
+        ascii_host = idna.encode(domain).decode()
+        unicode_host = idna.decode(ascii_host)
+    except idna.IDNAError:
+        return Q(pk__in=[])
+    hosts = "|".join(re.escape(host) for host in sorted({ascii_host, unicode_host}))
+    return Q(
+        url__iregex=rf"^[a-z][a-z0-9+.-]*://([^/?#@]*@)?([^./:@?#]+\.)*({hosts})\.?(:[0-9]+)?([/?#]|$)"
+    )
+
+
 def _term_search_conditions(term: str, exact_word: bool = False) -> Q:
     lookup = "iregex" if exact_word else "icontains"
     value = _quoted_word_pattern(term) if exact_word else term
@@ -102,6 +122,8 @@ def _term_search_conditions(term: str, exact_word: bool = False) -> Q:
 
 def _convert_ast_to_q_object(ast_node: SearchExpression, profile: UserProfile) -> Q:
     if isinstance(ast_node, TermExpression):
+        if not ast_node.quoted and ast_node.term.lower().startswith("site:"):
+            return _site_condition(ast_node.term)
         # Search across title, description, notes, URL
         conditions = _term_search_conditions(
             ast_node.term,
@@ -189,6 +211,9 @@ def _filter_search_query_legacy(
 
     # Filter for search terms and tags
     for term in query["search_terms"]:
+        if term.lower().startswith("site:"):
+            query_set = query_set.filter(_site_condition(term))
+            continue
         conditions = (
             Q(title__icontains=term)
             | Q(description__icontains=term)
@@ -220,6 +245,9 @@ def _filter_bundle(query_set: QuerySet, bundle: BookmarkBundle) -> QuerySet:
     # Search terms
     search_terms = parse_query_string(bundle.search)["search_terms"]
     for term in search_terms:
+        if term.lower().startswith("site:"):
+            query_set = query_set.filter(_site_condition(term))
+            continue
         conditions = (
             Q(title__icontains=term)
             | Q(description__icontains=term)

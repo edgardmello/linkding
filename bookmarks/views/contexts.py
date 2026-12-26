@@ -166,6 +166,7 @@ class BookmarkItem:
         self.favicon_file = bookmark.favicon_file
         self.preview_image_file = bookmark.preview_image_file
         self.is_archived = bookmark.is_archived
+        self.is_pinned = bookmark.is_pinned
         self.unread = bookmark.unread
         self.owner = bookmark.owner
         self.details_url = context.details(bookmark.id)

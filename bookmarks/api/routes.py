@@ -180,7 +180,9 @@ class BookmarkViewSet(
         auto_tags = []
         if profile.auto_tagging_rules:
             try:
-                auto_tags = auto_tagging.get_tags(profile.auto_tagging_rules, url)
+                auto_tags = auto_tagging.get_tags(
+                    profile.auto_tagging_rules, url, metadata.title
+                )
             except Exception as e:
                 logger.error(
                     f"Failed to auto-tag bookmark. url={url}",

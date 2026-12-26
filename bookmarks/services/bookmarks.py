@@ -267,7 +267,7 @@ def _update_bookmark_tags(bookmark: Bookmark, tag_string: str, user: User):
     if user.profile.auto_tagging_rules:
         try:
             auto_tag_names = auto_tagging.get_tags(
-                user.profile.auto_tagging_rules, bookmark.url
+                user.profile.auto_tagging_rules, bookmark.url, bookmark.title
             )
             for auto_tag_name in auto_tag_names:
                 if auto_tag_name not in tag_names:

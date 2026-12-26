@@ -56,3 +56,16 @@ When adding a bookmark for a URL like `https://www.reddit.com/r/Music/comments/.
 3. Match the path against the pattern. The path `/r/Music` also matches the nested path `/r/Music/comments/...`.
 4. Match the query string. Since the rule does not specify a query string, it matches all query strings.
 5. The tags `music` and `reddit` will be added to the bookmark.
+
+## Keyword and file rules
+
+Use a single keyword after `title:` or `url:` for a case-insensitive substring match.
+Use `ext:` for a file extension at the end of the URL path, ignoring query strings and fragments.
+
+```
+title:python programming
+url:/tutorials/ learning
+ext:pdf documents
+```
+
+All matching rules contribute tags when saving a bookmark. The URL preview uses the website title when available.

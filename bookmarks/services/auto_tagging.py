@@ -4,7 +4,7 @@ from urllib.parse import parse_qs, urlparse
 import idna
 
 
-def get_tags(script: str, url: str):
+def get_tags(script: str, url: str, title: str = ""):
     parsed_url = urlparse(url.lower())
     result = set()
 
@@ -26,6 +26,18 @@ def get_tags(script: str, url: str):
         # Ignore lines that don't contain a URL and a tag
         parts = line.split()
         if len(parts) < 2:
+            continue
+
+        field, separator, value = parts[0].partition(":")
+        if field in {"title", "url", "ext"} and separator:
+            if value and (
+                (field == "title" and value in (title or "").lower())
+                or (field == "url" and value in url.lower())
+                or (
+                    field == "ext" and parsed_url.path.endswith("." + value.lstrip("."))
+                )
+            ):
+                result.update(parts[1:])
             continue
 
         # to parse a host name from the pattern URL, ensure it has a scheme

@@ -388,6 +388,13 @@ def shared_action(request: HttpRequest):
 
 
 def handle_action(request: HttpRequest, query: QuerySet[Bookmark] = None):
+    if "pin" in request.POST or "unpin" in request.POST:
+        action = "pin" if "pin" in request.POST else "unpin"
+        bookmark = access.bookmark_write(request, request.POST[action])
+        Bookmark.objects.filter(pk=bookmark.pk, is_archived=False).update(
+            is_pinned=action == "pin", date_modified=Now()
+        )
+        return
     # Single bookmark actions
     if "archive" in request.POST:
         return archive(request, request.POST["archive"])

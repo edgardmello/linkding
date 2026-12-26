@@ -72,6 +72,7 @@ class Bookmark(models.Model):
     favicon_file = models.CharField(max_length=512, blank=True)
     preview_image_file = models.CharField(max_length=512, blank=True)
     unread = models.BooleanField(default=False)
+    is_pinned = models.BooleanField(default=False, editable=False)
     is_archived = models.BooleanField(default=False)
     shared = models.BooleanField(default=False)
     date_added = models.DateTimeField()

@@ -76,6 +76,17 @@
                 {% if not bookmark_list.is_preview %}<span>|</span>{% endif %}
               {% endif %}
               {% if not bookmark_list.is_preview %}
+                {% if bookmark_item.is_editable and not bookmark_item.is_archived and bookmark_list.search_mode != "shared" %}
+                  <button type="submit" class="btn btn-link btn-sm"
+                          name="{% if bookmark_item.is_pinned %}unpin{% else %}pin{% endif %}"
+                          value="{{ bookmark_item.id }}"
+                          aria-pressed="{{ bookmark_item.is_pinned|yesno:'true,false' }}"
+                          title="{% if bookmark_item.is_pinned %}Unpin{% else %}Pin{% endif %} bookmark">
+                    {% if bookmark_item.is_pinned %}★ Unpin{% else %}☆ Pin{% endif %}
+                  </button>
+                {% endif %}
+                <button type="button" class="btn btn-link btn-sm" data-copy-url="{{ bookmark_item.url }}"
+                        aria-live="polite" title="Copy address">Copy</button>
                 {# View link is visible for both owned and shared bookmarks #}
                 {% if bookmark_list.show_view_action %}
                   <a href="{{ bookmark_item.details_url }}"

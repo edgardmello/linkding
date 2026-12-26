@@ -11,6 +11,7 @@ Every search query is made up of one or more expressions. An expression can be a
 | Expression   | Example                            | Description                                                |
 |--------------|------------------------------------|------------------------------------------------------------|
 | Word         | `history`                          | Search for a single word in title, description, notes, URL |
+| Domain       | `site:example.org`               | Match a host and its subdomains, including explicit ports |
 | Phrase       | `"history of rome"`                | Search for an exact phrase by enclosing it in quotes       |
 | Tag          | `#book`                            | Search for a tag                                           |
 | AND operator | `#history and #book`               | Both expressions must match                                |
