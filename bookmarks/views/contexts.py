@@ -18,6 +18,7 @@ from bookmarks.models import (
     User,
     UserProfile,
 )
+from bookmarks.services import trash
 from bookmarks.services.search_query_parser import (
     OrExpression,
     SearchQueryParseError,
@@ -236,6 +237,16 @@ class BookmarkListContext:
         self.is_empty = paginator.count == 0
         self.bookmarks_page = bookmarks_page
         self.bookmarks_total = paginator.count
+        if user.is_authenticated:
+            self.undo_batch = trash.latest(user)
+        if (
+            self.search_mode == "archived"
+            and not self.is_filtered
+            and self.bookmarks_total
+        ):
+            archive_ids = list(trash.archived(user).values_list("pk", flat=True))
+            if len(archive_ids) == self.bookmarks_total:
+                self.archive_version = trash.archive_version(archive_ids)
 
         self.return_url = request_context.index()
         self.action_url = request_context.action()

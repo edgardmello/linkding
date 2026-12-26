@@ -55,7 +55,9 @@ def asset_read(request: HttpRequest, asset_id: int | str):
 
 def asset_write(request: HttpRequest, asset_id: int | str):
     try:
-        return BookmarkAsset.objects.get(pk=asset_id, bookmark__owner=request.user)
+        return BookmarkAsset.objects.get(
+            pk=asset_id, bookmark__owner=request.user, bookmark__deleted_at__isnull=True
+        )
     except BookmarkAsset.DoesNotExist:
         raise Http404("Asset does not exist") from None
 

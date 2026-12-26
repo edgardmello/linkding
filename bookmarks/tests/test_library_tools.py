@@ -50,3 +50,52 @@ class LibraryToolsTest(TestCase, BookmarkFactoryMixin):
             ),
             {"web", "study", "docs", "files"},
         )
+
+    def test_empty_archive_requires_current_set_and_undo_preserves_data(self):
+        other = self.setup_bookmark(user=self.setup_user(), is_archived=True)
+        active = self.setup_bookmark()
+        item = self.setup_bookmark(
+            is_archived=True, notes="preserve", tags=[self.setup_tag()]
+        )
+        version = self.client.get(self.archive).context["bookmark_list"].archive_version
+        self.assertNotContains(
+            self.client.get(self.archive, {"q": "test"}), "Empty archive"
+        )
+        second = self.setup_bookmark(is_archived=True)
+        self.assertEqual(
+            self.client.post(
+                self.archive_action, {"empty_archive": version}
+            ).status_code,
+            409,
+        )
+        version = self.client.get(self.archive).context["bookmark_list"].archive_version
+        self.client.post(self.archive_action, {"empty_archive": version})
+        self.assertCountEqual(Bookmark.objects.all(), [active, other])
+        batch = self.client.get(self.archive).context["bookmark_list"].undo_batch
+        self.assertEqual(batch["count"], 2)
+        self.client.post(
+            self.archive_action, {"undo_remove": batch["deleted_at"].isoformat()}
+        )
+        self.assertCountEqual(Bookmark.objects.all(), [active, other, item, second])
+        item.refresh_from_db()
+        self.assertEqual(item.notes, "preserve")
+        self.assertEqual(item.tags.count(), 1)
+        self.assertTrue(item.is_archived)
+
+    def test_remove_private_undo_and_expiry(self):
+        from datetime import timedelta
+
+        from django.utils import timezone
+
+        from bookmarks.services import trash
+
+        item = self.setup_bookmark(shared=True)
+        self.client.post(self.action, {"remove": item.pk})
+        self.assertFalse(Bookmark.objects.exists())
+        batch = trash.latest(self.user)["deleted_at"]
+        self.assertEqual(trash.undo(self.setup_user(), batch), 0)
+        expired = timezone.now() - timedelta(hours=25)
+        Bookmark.all_objects.filter(pk=item.pk).update(deleted_at=expired)
+        self.assertEqual(trash.undo(self.user, expired), 0)
+        trash.purge_expired.call_local()
+        self.assertFalse(Bookmark.all_objects.exists())

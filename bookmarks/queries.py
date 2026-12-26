@@ -449,7 +449,7 @@ def get_shared_tags_for_query(
         return Tag.objects.none()
 
     # Build conditions similar to query_shared_bookmarks
-    conditions = Q(bookmark__shared=True) & Q(
+    conditions = Q(bookmark__shared=True, bookmark__deleted_at__isnull=True) & Q(
         bookmark__owner__profile__enable_sharing=True
     )
     if public_only:

@@ -324,7 +324,10 @@ class TagViewSet(
         queryset = Tag.objects.filter(owner=user)
         if self.request.GET.get("with_counts") == "true":
             queryset = queryset.annotate(
-                bookmark_count=Count("bookmark", filter=Q(bookmark__owner=user))
+                bookmark_count=Count(
+                    "bookmark",
+                    filter=Q(bookmark__owner=user, bookmark__deleted_at__isnull=True),
+                )
             )
         return queryset
 

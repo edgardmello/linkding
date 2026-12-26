@@ -1,4 +1,17 @@
 {% load static shared pagination %}
+{% if bookmark_list.undo_batch %}
+  <div role="status" class="text-small mt-2">
+    {{ bookmark_list.undo_batch.count }} bookmark{{ bookmark_list.undo_batch.count|pluralize }} removed.
+    <button type="submit" class="btn btn-link btn-sm" name="undo_remove"
+            value="{{ bookmark_list.undo_batch.deleted_at|date:'c' }}">Undo</button>
+    <span class="text-secondary">Available for 24 hours after removal.</span>
+  </div>
+{% endif %}
+{% if bookmark_list.archive_version %}
+  <button type="submit" class="btn btn-link btn-sm text-error mt-2" name="empty_archive"
+          value="{{ bookmark_list.archive_version }}" data-confirm
+          data-confirm-question="Remove all {{ bookmark_list.bookmarks_total }} archived bookmark{{ bookmark_list.bookmarks_total|pluralize }}? Undo is available for 24 hours.">Empty archive</button>
+{% endif %}
 {% if bookmark_list.is_empty %}
   {% include 'bookmarks/empty_bookmarks.html' %}
 {% else %}

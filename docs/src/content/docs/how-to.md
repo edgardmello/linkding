@@ -5,6 +5,18 @@ description: "Collection of tips and tricks around using linkding"
 
 Collection of tips and tricks around using linkding.
 
+## Manage links from the list
+
+Choose **Pin** to keep a bookmark above other search results in your own active list. The current sort still applies within both groups. **Unpin** returns the link to its normal position. **Copy** copies the full address without opening the website.
+
+To find a site and its subdomains, search for `site:example.org`. Combine it with a tag, for example `site:github.com #python`.
+
+## Empty the archive and undo removals
+
+Open **Archived** and clear any search or filters. Choose **Empty archive** and check the total before confirming. This affects every page in your archive. If the archive changes before confirmation, reload the list to review it again.
+
+After **Remove**, bulk **Delete** or **Empty archive** in the web interface, choose **Undo** within 24 hours. The most recent batch is shown first. Undo again to recover an earlier batch. Links return to their previous list with their notes and attachments. The background worker purges expired batches hourly. API deletions remain permanent.
+
 ## Review your bookmarks
 
 Open **Settings → Bookmark maintenance**. The tools include your own active and archived bookmarks.

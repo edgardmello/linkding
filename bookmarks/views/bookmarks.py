@@ -13,6 +13,7 @@ from django.http import (
 )
 from django.shortcuts import render
 from django.urls import reverse
+from django.utils.dateparse import parse_datetime
 from django.views.decorators.http import require_POST
 
 from bookmarks import queries, utils
@@ -22,12 +23,11 @@ from bookmarks.models import (
     BookmarkSearch,
 )
 from bookmarks.services import assets as asset_actions
-from bookmarks.services import tasks
+from bookmarks.services import tasks, trash
 from bookmarks.services.bookmarks import (
     archive_bookmark,
     archive_bookmarks,
     create_html_snapshots,
-    delete_bookmarks,
     mark_bookmarks_as_read,
     mark_bookmarks_as_unread,
     refresh_bookmarks_metadata,
@@ -283,7 +283,7 @@ def edit(request: HttpRequest, bookmark_id: int):
 
 def remove(request: HttpRequest, bookmark_id: int | str):
     bookmark = access.bookmark_write(request, bookmark_id)
-    bookmark.delete()
+    trash.remove(Bookmark.objects.filter(pk=bookmark.pk))
 
 
 def archive(request: HttpRequest, bookmark_id: int | str):
@@ -357,6 +357,12 @@ def index_action(request: HttpRequest):
 
 @login_required
 def archived_action(request: HttpRequest):
+    if "empty_archive" in request.POST:
+        if not trash.empty(request.user, request.POST["empty_archive"]):
+            return HttpResponse(
+                "Archive changed. Reload and review the new count.", status=409
+            )
+        return HttpResponseRedirect(reverse("linkding:bookmarks.archived"))
     search = BookmarkSearch.from_request(
         request, request.GET, request.user_profile.search_preferences
     )
@@ -388,6 +394,15 @@ def shared_action(request: HttpRequest):
 
 
 def handle_action(request: HttpRequest, query: QuerySet[Bookmark] = None):
+    if "undo_remove" in request.POST:
+        try:
+            batch = parse_datetime(request.POST["undo_remove"])
+        except ValueError:
+            return HttpResponseBadRequest()
+        if not batch or not batch.tzinfo:
+            return HttpResponseBadRequest()
+        trash.undo(request.user, batch)
+        return
     if "pin" in request.POST or "unpin" in request.POST:
         action = "pin" if "pin" in request.POST else "unpin"
         bookmark = access.bookmark_write(request, request.POST[action])
@@ -437,7 +452,9 @@ def handle_action(request: HttpRequest, query: QuerySet[Bookmark] = None):
         if bulk_action == "bulk_unarchive":
             return unarchive_bookmarks(bookmark_ids, request.user)
         if bulk_action == "bulk_delete":
-            return delete_bookmarks(bookmark_ids, request.user)
+            selected = Bookmark.objects.filter(owner=request.user, pk__in=bookmark_ids)
+            trash.remove(selected)
+            return
         if bulk_action == "bulk_tag":
             tag_string = convert_tag_string(request.POST["bulk_tag_string"])
             return tag_bookmarks(bookmark_ids, tag_string, request.user)

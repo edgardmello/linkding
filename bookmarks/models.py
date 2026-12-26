@@ -51,7 +51,15 @@ def build_tag_string(tag_names: list[str], delimiter: str = ","):
     return delimiter.join(tag_names)
 
 
+class VisibleBookmarkManager(models.Manager):
+    def get_queryset(self):
+        return super().get_queryset().filter(deleted_at__isnull=True)
+
+
 class Bookmark(models.Model):
+    objects = VisibleBookmarkManager()
+    all_objects = models.Manager()
+    deleted_at = models.DateTimeField(null=True, editable=False, db_index=True)
     url = models.CharField(max_length=2048, validators=[BookmarkURLValidator()])
     url_normalized = models.CharField(max_length=2048, blank=True, db_index=True)
     title = models.CharField(max_length=512, blank=True)

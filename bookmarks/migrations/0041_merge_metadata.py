@@ -4,10 +4,9 @@ from django.db import migrations
 from django.db.models import Q
 from django.db.models.expressions import RawSQL
 
-from bookmarks.models import Bookmark
-
 
 def forwards(apps, schema_editor):
+    Bookmark = apps.get_model("bookmarks", "Bookmark")
     Bookmark.objects.filter(
         Q(title__isnull=True) | Q(title__exact=""),
     ).extra(where=["website_title IS NOT NULL"]).update(
